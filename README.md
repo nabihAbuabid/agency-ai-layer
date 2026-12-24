@@ -33,6 +33,7 @@ Early stage. The functional specification is in [`spec.md`](./spec.md). No code 
 
 - [`spec.md`](./spec.md): functional spec, modules, requirements, data model, compliance, SOW template, and open decisions
 - [`docs/technical-design.he.md`](./docs/technical-design.he.md): technical design for the file check, modules 1 to 5 (in Hebrew)
+- [`docs/connections-plan.he.md`](./docs/connections-plan.he.md): plan for the layer that connects to outside providers (in Hebrew)
 
 ## Open items
 
