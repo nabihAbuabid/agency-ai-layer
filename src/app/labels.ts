@@ -1,0 +1,40 @@
+export const ROLE = { owner: "בעל סוכנות", agent: "סוכן", referent: "רפרנט", billing: "גבייה", platform_admin: "מנהל מערכת" } as const;
+export const USER_STATUS = { invited: "ממתין להצטרפות", active: "פעיל", disabled: "מושבת" } as const;
+export const PAYMENT = { unknown: "לא ידוע", ok: "תקין", overdue: "חוב פתוח" } as const;
+export const ACTOR = { user: "עובד", model: "מודל", system: "מערכת" } as const;
+
+export const LABELS: Record<string, string> = {
+  car: "רכב", home: "דירה", business: "עסק", personal: "פרט", pension: "פנסיוני",
+  duplicate: "כפל אפשרי", missing: "כיסוי חסר", price: "מחיר חריג",
+  pending: "ממתין", approved: "אושר", rejected: "נדחה", denied: "נדחה", signed: "נחתם", revoked: "בוטל",
+  sold: "נמכר", not_relevant: "לא רלוונטי", declined: "הלקוח סירב",
+  maslaka: "מסלקה", policies: "פוליסות", har_habituach: "הר הביטוח", marketing: "דיוור",
+  surense: "שורנס", policy_pdf: "פוליסה", manual: "הזנה ידנית", policy: "פוליסה", signed_consent: "הרשאה חתומה", id_card: "צילום ת\"ז", other: "אחר",
+  read: "נקרא", unclear: "לא ברור", failed: "נכשל", whatsapp: "וואטסאפ", sms: "מסרון", email: "מייל", phone: "טלפון",
+  draft: "טיוטה", queued: "בתור", sent: "נשלח", received: "התקבל", handled: "טופל", running: "בביצוע",
+  "surense.read_case": "קריאת תיק משורנס", "surense.update_field": "עדכון פרט בשורנס", "surense.signature_link": "קישור חתימה בשורנס",
+  "surense.upload_document": "העלאת מסמך לשורנס", "surense.finding_status": "סטטוס ממצא בשורנס",
+};
+export const label = (key: unknown) => LABELS[String(key)] ?? String(key ?? "");
+
+export const ACTIONS: Record<string, string> = {
+  view: "צפייה בתיק", view_list: "צפייה ברשימה", insert: "יצירה", update: "שינוי", delete: "מחיקה", send: "שליחה",
+  login: "כניסה", login_failed: "כניסה שנכשלה", logout: "יציאה", invite: "הזמנת עובד",
+  job_queued: "משימה נכנסה לתור", job_retry: "משימה נכשלה, ינוסה שוב", job_failed: "משימה עברה לכשלים", job_succeeded: "משימה הושלמה",
+  job_retried_by_user: "ניסיון חוזר ביוזמת עובד", job_resolved_by_user: "כשל טופל ידנית",
+};
+
+/** שמות הטבלאות והשדות כפי שהם מוצגים בעמודת הפירוט של היומן. */
+const TERMS: Record<string, string> = {
+  customers: "פרטי קשר", customer_identity: "פרטי זיהוי", customer_assignments: "שיוך רפרנט", documents: "מסמך", consents: "הסכמה",
+  policies: "פוליסה", findings: "ממצא", communications: "פנייה", access_grants: "גישת מנהל מערכת", users: "עובד", jobs: "משימה",
+  audit_log: "יומן פעולות", surense: "שורנס", full_name: "שם", phone: "טלפון", email: "מייל", preferred_channel: "ערוץ מועדף",
+  payment_status: "מצב תשלום", agent_id: "סוכן מטפל", user_id: "עובד", id_number: "תעודת זהות", id_issue_date: "תאריך הנפקה", birth_date: "תאריך לידה",
+  role: "תפקיד", status: "מצב", reason: "סיבה", decision: "החלטה", outcome: "תוצאה", expires_at: "תוקף",
+  started: "התחילה", finished: "הסתיימה", stopped: "נעצרה",
+};
+export const term = (key: string) => TERMS[key] ?? key;
+
+const zone = { timeZone: "Asia/Jerusalem" } as const;
+export const dateTime = (d: unknown) => d ? new Date(d as string).toLocaleString("he-IL", { ...zone, dateStyle: "short", timeStyle: "short" }) : "";
+export const date = (d: unknown) => d ? new Date(d as string).toLocaleDateString("he-IL", zone) : "";
