@@ -5,6 +5,7 @@ import type { Role, UserContext } from "@/db/context";
 import { sessionUser, type SessionUser } from "./service";
 
 const SESSION = "aido_session";
+const CHALLENGE = "aido_login";
 const ADMIN_AGENCY = "aido_agency";
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 export const isUuid = (v: string) => UUID.test(v);
@@ -15,6 +16,10 @@ const options = () => ({
 
 export const setSession = async (token: string) => { (await cookies()).set(SESSION, token, options()); };
 export const setAdminAgency = async (id: string) => { (await cookies()).set(ADMIN_AGENCY, id, options()); };
+/** כניסה שמחכה לקוד. נשמרת בעוגייה ולא בכתובת, כדי שלא תישאר בהיסטוריה. */
+export const setChallenge = async (token: string) => { (await cookies()).set(CHALLENGE, token, { ...options(), maxAge: 15 * 60 }); };
+export const getChallenge = async () => (await cookies()).get(CHALLENGE)?.value;
+export const clearChallenge = async () => { (await cookies()).delete(CHALLENGE); };
 export async function takeSession(): Promise<string | undefined> {
   const jar = await cookies();
   const token = jar.get(SESSION)?.value;
@@ -32,6 +37,8 @@ const current = cache(async (): Promise<{ user: SessionUser; ctx: UserContext } 
   const agencyId = user.role === "platform_admin" ? (chosen && isUuid(chosen) ? chosen : null) : user.agencyId;
   return { user, ctx: { userId: user.id, role: user.role, agencyId } };
 });
+
+export const isSignedIn = async () => (await current()) !== null;
 
 /** נקרא בתחילת כל דף ופעולה. תפקיד שלא ברשימה מקבל "לא נמצא". */
 export async function requireUser(...roles: Role[]) {

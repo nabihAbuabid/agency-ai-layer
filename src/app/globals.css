@@ -30,3 +30,4 @@ button:disabled { opacity: .6; }
 .secret { direction: ltr; overflow-wrap: anywhere; font-family: ui-monospace, monospace; }
 dl { display: grid; grid-template-columns: max-content 1fr; gap: .3rem 1.2rem; margin: 0; }
 dt { color: var(--muted); } dd { margin: 0; }
+hr { border: 0; border-top: 1px solid var(--line); margin: 1rem 0; }

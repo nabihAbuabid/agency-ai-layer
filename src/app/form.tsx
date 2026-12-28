@@ -1,20 +1,28 @@
 "use client";
-import { useActionState } from "react";
+import { startTransition, useActionState, useEffect, useRef } from "react";
 
-export type FormState = { error?: string; link?: string };
+export type FormState = { error?: string; link?: string; notice?: string };
 
 /** טופס שמציג את השגיאה או את הקישור שהפעולה החזירה. */
-export function ActionForm({ action, submit, children, className }: {
-  action: (state: FormState, data: FormData) => Promise<FormState>; submit: string; children?: React.ReactNode; className?: string;
+export function ActionForm({ action, submit, children, className, quiet }: {
+  action: (state: FormState, data: FormData) => Promise<FormState>; submit: string; children?: React.ReactNode; className?: string; quiet?: boolean;
 }) {
   const [state, run, pending] = useActionState(action, {});
+  const form = useRef<HTMLFormElement>(null);
+  // React מרוקן את הטופס אחרי כל שליחה. כאן מרוקנים רק בהצלחה, כדי שטעות בשדה אחד לא תמחק את האחרים.
+  useEffect(() => { if (!state.error) form.current?.reset(); }, [state]);
   return (
-    <form action={run} className={className}>
+    <form ref={form} action={run} className={className} onSubmit={(e) => {
+      e.preventDefault();
+      const data = new FormData(e.currentTarget);
+      startTransition(() => run(data));
+    }}>
       {state.error && <p className="warn" role="alert">{state.error}</p>}
+      {state.notice && <p role="status">{state.notice}</p>}
       {children}
-      <button disabled={pending}>{submit}</button>
+      <button disabled={pending} className={quiet ? "quiet" : undefined}>{submit}</button>
       {state.link && (
-        <p role="status">קישור הצטרפות חד-פעמי, בתוקף ל-72 שעות. הוא מוצג רק עכשיו:<br /><span className="secret">{state.link}</span></p>
+        <p role="status">קישור הצטרפות חד-פעמי, בתוקף ל-72 שעות. הוא מוצג רק עכשיו ולא נשלח לבד, ולכן צריך להעתיק ולשלוח אותו לעובד:<br /><span className="secret">{state.link}</span></p>
       )}
     </form>
   );

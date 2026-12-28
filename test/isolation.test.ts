@@ -93,10 +93,10 @@ describe("הרשאות לפי תפקיד", () => {
   });
 
   test("סיסמאות וסודות אימות לא נגישים לאתר, ורק בעלים יוצר עובדים", async () => {
-    for (const column of ["password_hash", "totp_secret_enc"]) {
+    for (const column of ["password_hash", "phone"]) {
       await expect(withUser(a.users.owner, (tx) => tx.query(`select ${column} from users`))).rejects.toThrow(/permission denied/);
     }
-    for (const table of ["sessions", "user_invites"]) {
+    for (const table of ["sessions", "user_invites", "login_codes"]) {
       await expect(withUser(a.users.owner, (tx) => tx.query(`select * from ${table}`))).rejects.toThrow(/permission denied/);
     }
     const add = (ctx: UserContext, role: string) => withUser(ctx, (tx) =>
