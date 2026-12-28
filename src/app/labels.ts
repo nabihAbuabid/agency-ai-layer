@@ -19,7 +19,7 @@ export const label = (key: unknown) => LABELS[String(key)] ?? String(key ?? "");
 
 export const ACTIONS: Record<string, string> = {
   view: "צפייה בתיק", view_list: "צפייה ברשימה", insert: "יצירה", update: "שינוי", delete: "מחיקה", send: "שליחה",
-  login: "כניסה", login_failed: "כניסה שנכשלה", logout: "יציאה", invite: "הזמנת עובד", sms_code: "שליחת קוד במסרון",
+  login: "כניסה", login_failed: "כניסה שנכשלה", logout: "יציאה", invite: "הזמנת עובד", sms_code: "שליחת קוד אימות",
   job_queued: "משימה נכנסה לתור", job_retry: "משימה נכשלה, ינוסה שוב", job_failed: "משימה עברה לכשלים", job_succeeded: "משימה הושלמה",
   job_retried_by_user: "ניסיון חוזר ביוזמת עובד", job_resolved_by_user: "כשל טופל ידנית",
 };

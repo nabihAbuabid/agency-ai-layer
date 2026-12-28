@@ -37,7 +37,7 @@ async function main() {
         values ($1, $2, 'surense.update_field', '{"field":"phone","value":"050-0000001"}', 'demo', 'failed', 1, 'UNKNOWN_SCREEN', 'הופיע מסך לא מוכר', now())`, [agency, c]);
     }
     await db.query("commit");
-    console.log(`Demo users: owner@ agent@ referent@ billing@ platform-admin@demo.example\nPassword: ${password}\nPhone (all users): ${PHONE}. With "npm run dev" and no TEXTME_API_TOKEN, codes are printed in its terminal`);
+    console.log(`Demo users: owner@ agent@ referent@ billing@ platform-admin@demo.example\nPassword: ${password}\nPhone (all users): ${PHONE}. With "npm run dev" and no RESEND_API_KEY, codes are printed in its terminal`);
   } finally {
     await db.end();
   }

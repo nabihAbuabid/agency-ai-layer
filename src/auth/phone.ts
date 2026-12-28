@@ -5,3 +5,5 @@ export function normalizePhone(input: string): string | null {
 }
 
 export const maskPhone = (phone: string) => `05•-•••${phone.slice(-4)}`;
+/** ‎+972501234567 מוצג כ-050-1234567. */
+export const showPhone = (phone: string) => `0${phone.slice(4, 6)}-${phone.slice(6)}`;

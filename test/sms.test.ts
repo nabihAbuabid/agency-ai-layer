@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { maskPhone, normalizePhone } from "@/auth/phone";
+import { maskPhone, normalizePhone, showPhone } from "@/auth/phone";
 import { sendSms } from "@/auth/sms";
 
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
@@ -10,6 +10,7 @@ test("מספר נייד מתקבל בכל צורת כתיבה, ומספר אחר
   }
   for (const v of ["", "050123456", "05012345678", "031234567", "+12025550100", "0050123456", "abc"]) expect(normalizePhone(v), v).toBeNull();
   expect(maskPhone("+972501234567")).not.toContain("123");
+  expect(showPhone("+972501234567")).toBe("050-1234567");
 });
 
 function textme(response: Response) {

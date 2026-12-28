@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { maskPhone } from "@/auth/phone";
+import { codeChannel } from "@/auth/code-channel";
+import { showPhone } from "@/auth/phone";
 import { finishJoin, MIN_PASSWORD, openInvite, resendJoinCode, startJoin } from "@/auth/service";
 import { CODE_ERRORS, CODE_SENT } from "../../code-errors";
-import { CodeInput } from "../../code-input";
+import { CodeInput, CodeSent } from "../../code-input";
 import { ActionForm, type FormState } from "../../form";
 
 const ERRORS = {
@@ -44,9 +45,10 @@ export default async function InvitePage({ params, searchParams }: {
 
   if (invite.phone && !edit) return (
     <main className="narrow">
-      <h1>אימות הטלפון</h1>
+      <h1>אימות הקוד</h1>
       <div className="card">
-        <p>שלחנו קוד במסרון לטלפון <span className="ltr">{maskPhone(invite.phone)}</span>. הוא בתוקף ל-5 דקות.</p>
+        <CodeSent to={{ email: invite.email, phone: invite.phone }} />
+        <p>הטלפון שנקבע לכניסה: <span className="ltr">{showPhone(invite.phone)}</span></p>
         <ActionForm key="code" action={finish} submit="סיום הצטרפות"><CodeInput /></ActionForm>
         <hr />
         <ActionForm key="resend" action={resend} submit="לא הגיע? שליחת קוד חדש" quiet />
@@ -58,8 +60,8 @@ export default async function InvitePage({ params, searchParams }: {
     <main className="narrow">
       <h1>שלום {invite.fullName}</h1>
       <div className="card">
-        <p>קובעים טלפון וסיסמה, ונשלח לטלפון קוד לאימות. בכל כניסה למערכת יישלח אליו קוד חדש.</p>
-        <ActionForm key="start" action={start} submit="שליחת קוד לטלפון">
+        <p>קובעים טלפון וסיסמה, ונשלח קוד לאימות {codeChannel() === "sms" ? "לטלפון" : "למייל שמופיע כאן"}. בכל כניסה למערכת מקלידים מייל, טלפון וסיסמה, ונשלח קוד חדש.</p>
+        <ActionForm key="start" action={start} submit="שליחת קוד">
           <label>מייל<input name="email" type="email" autoComplete="username" value={invite.email} className="ltr" readOnly /></label>
           <label>טלפון נייד<input name="phone" type="tel" autoComplete="tel" placeholder="050-0000000" className="ltr" required /></label>
           <label>סיסמה (לפחות {MIN_PASSWORD} תווים)<input name="password" type="password" autoComplete="new-password" minLength={MIN_PASSWORD} className="ltr" required /></label>
