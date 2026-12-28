@@ -1,7 +1,7 @@
 import { appPool, withUser, type Role, type UserContext } from "@/db/context";
+import { sendCode, type Contact } from "./code-channel";
 import { checkPassword, hashCode, hashPassword, hashToken, newCode, newToken } from "./crypto";
 import { normalizePhone } from "./phone";
-import { sendSms } from "./sms";
 
 export type SessionUser = {
   id: string; role: Role; fullName: string; agencyId: string | null; agencyName: string | null;
@@ -9,19 +9,7 @@ export type SessionUser = {
 
 export const MIN_PASSWORD = 12;
 
-/** הסיבה לכישלון בשליחה נרשמת בשרת בלי מספר הטלפון, והמשתמש רואה הודעה כללית. */
-async function sendCode(phone: string, code: string): Promise<"ok" | "sms"> {
-  try {
-    // עד 70 תווים: הודעה ארוכה יותר בעברית נשלחת כשני מסרונים.
-    await sendSms(phone, `קוד האימות ל-AiDo: ${code}\nבתוקף ל-5 דקות. לא למסור לאף אחד.`);
-    return "ok";
-  } catch (error) {
-    console.error("SMS code not sent:", error instanceof Error ? error.message : error);
-    return "sms";
-  }
-}
-
-export type LoginStart = { result: "ok"; challenge: string } | { result: "denied" | "limit" | "sms" };
+export type LoginStart = { result: "ok"; challenge: string } | { result: "denied" | "limit" | "send" };
 
 /** שלב ראשון: מייל, טלפון וסיסמה. רק אם שלושתם נכונים נשלח קוד. מה מהם שגוי לא נחשף. */
 export async function startLogin(email: string, phone: string, password: string): Promise<LoginStart> {
@@ -37,22 +25,24 @@ export async function startLogin(email: string, phone: string, password: string)
   const code = newCode();
   const { rows: started } = await appPool().query("select app.login_start($1, $2, $3) as ok", [user.id, hashToken(challenge), hashCode(code)]);
   if (!started[0].ok) return { result: "limit" };
-  const result = await sendCode(user.phone, code);
+  const contact = await loginContact(challenge);
+  if (!contact) return { result: "denied" };
+  const result = await sendCode(contact, code);
   return result === "ok" ? { result, challenge } : { result };
 }
 
-/** הטלפון שאליו נשלח הקוד, או null אם צריך להתחיל את הכניסה מחדש. */
-export async function loginPhone(challenge: string): Promise<string | null> {
-  const { rows } = await appPool().query("select app.login_phone($1) as phone", [hashToken(challenge)]);
-  return rows[0].phone;
+/** למי נשלח הקוד, או null אם צריך להתחיל את הכניסה מחדש. */
+export async function loginContact(challenge: string): Promise<Contact | null> {
+  const { rows } = await appPool().query<Contact>("select * from app.login_contact($1)", [hashToken(challenge)]);
+  return rows[0] ?? null;
 }
 
-export async function resendLoginCode(challenge: string): Promise<"ok" | "expired" | "limit" | "sms"> {
-  const phone = await loginPhone(challenge);
-  if (!phone) return "expired";
+export async function resendLoginCode(challenge: string): Promise<"ok" | "expired" | "limit" | "send"> {
+  const contact = await loginContact(challenge);
+  if (!contact) return "expired";
   const code = newCode();
   const { rows } = await appPool().query("select app.login_resend($1, $2) as result", [hashToken(challenge), hashCode(code)]);
-  return rows[0].result === "ok" ? sendCode(phone, code) : rows[0].result;
+  return rows[0].result === "ok" ? sendCode(contact, code) : rows[0].result;
 }
 
 /** שלב שני. מחזיר אסימון כניסה, או למה לא. */
@@ -79,32 +69,33 @@ export async function inviteUser(ctx: UserContext, userId: string): Promise<stri
   return token;
 }
 
-/** phone הוא הטלפון שמחכה לאימות, או null אם עוד לא נשלח קוד. */
+/** phone הוא הטלפון שנקבע, או null אם עוד לא נשלח קוד. */
 export async function openInvite(token: string): Promise<{ email: string; fullName: string; phone: string | null } | null> {
   const { rows } = await appPool().query("select * from app.invite_open($1)", [hashToken(token)]);
   return rows[0] ? { email: rows[0].email, fullName: rows[0].full_name, phone: rows[0].phone } : null;
 }
 
-type InviteCode = "ok" | "expired" | "limit" | "sms";
+type InviteCode = "ok" | "expired" | "limit" | "send";
 
 /** שומר טלפון וסיסמה בהזמנה ושולח קוד. החשבון נפתח רק אחרי אימות הקוד. */
 export async function startJoin(token: string, phoneInput: string, password: string): Promise<InviteCode | "phone" | "weak"> {
   const phone = normalizePhone(phoneInput);
   if (!phone) return "phone";
   if (password.length < MIN_PASSWORD) return "weak";
-  if (!(await openInvite(token))) return "expired";
+  const invite = await openInvite(token);
+  if (!invite) return "expired";
   const code = newCode();
   const { rows } = await appPool().query("select app.invite_code($1, $2, $3, $4) as result",
     [hashToken(token), hashCode(code), phone, await hashPassword(password)]);
-  return rows[0].result === "ok" ? sendCode(phone, code) : rows[0].result;
+  return rows[0].result === "ok" ? sendCode({ email: invite.email, phone }, code) : rows[0].result;
 }
 
 export async function resendJoinCode(token: string): Promise<InviteCode> {
-  const phone = (await openInvite(token))?.phone;
-  if (!phone) return "expired";
+  const invite = await openInvite(token);
+  if (!invite?.phone) return "expired";
   const code = newCode();
   const { rows } = await appPool().query("select app.invite_code($1, $2) as result", [hashToken(token), hashCode(code)]);
-  return rows[0].result === "ok" ? sendCode(phone, code) : rows[0].result;
+  return rows[0].result === "ok" ? sendCode({ email: invite.email, phone: invite.phone }, code) : rows[0].result;
 }
 
 export async function finishJoin(token: string, code: string): Promise<"ok" | "expired" | "code" | "code_expired"> {

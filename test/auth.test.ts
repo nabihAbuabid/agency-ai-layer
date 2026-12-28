@@ -1,22 +1,25 @@
-import { beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { finishJoin, finishLogin, inviteUser, logout, openInvite, resendJoinCode, resendLoginCode, sessionUser, startJoin, startLogin } from "@/auth/service";
 import { hashToken } from "@/auth/crypto";
+import { sendEmail } from "@/auth/email";
 import { sendSms } from "@/auth/sms";
 import { withUser, type UserContext } from "@/db/context";
 import { addUser, makeAgency, owner, type Agency } from "./support/fixtures";
 
+vi.mock("@/auth/email", () => ({ sendEmail: vi.fn() }));
 vi.mock("@/auth/sms", () => ({ sendSms: vi.fn() }));
-const sms = vi.mocked(sendSms);
+const mail = vi.mocked(sendEmail), sms = vi.mocked(sendSms);
 
 const PASSWORD = "סיסמה-ארוכה-לבדיקה";
 const PHONE = "050-0000001";
 const E164 = "+972500000001";
 let a: Agency, b: Agency;
 beforeAll(async () => { a = await makeAgency("כניסה"); b = await makeAgency("אחרת"); });
-beforeEach(() => { sms.mockReset(); });
+beforeEach(() => { mail.mockReset(); sms.mockReset(); });
+afterEach(() => { vi.unstubAllEnvs(); });
 
-/** הקוד מהמסרון האחרון שנשלח. */
-const lastCode = () => /\d{6}/.exec(sms.mock.lastCall![1])![0];
+/** הקוד מהמייל האחרון שנשלח. */
+const lastCode = () => /\d{6}/.exec(mail.mock.lastCall![2])![0];
 const wrong = (code: string) => (code === "111111" ? "222222" : "111111");
 
 async function invited() {
@@ -45,11 +48,10 @@ async function signIn(email: string) {
 }
 
 describe("הצטרפות עם טלפון", () => {
-  test("הקוד נשלח לטלפון שהוקלד, והחשבון נפתח רק אחרי אימות", async () => {
+  test("הקוד נשלח למייל המוגדר, והחשבון נפתח רק אחרי אימות", async () => {
     const { user, token, email } = await invited();
     expect(await startJoin(token, PHONE, PASSWORD)).toBe("ok");
-    expect(sms).toHaveBeenCalledExactlyOnceWith(E164, expect.stringMatching(/\d{6}/));
-    expect(sms.mock.lastCall![1].length).toBeLessThanOrEqual(70);
+    expect(mail).toHaveBeenCalledExactlyOnceWith(email, expect.any(String), expect.stringMatching(/\d{6}/));
     expect(await openInvite(token)).toMatchObject({ phone: E164 });
     expect(await startLogin(email, PHONE, PASSWORD)).toEqual({ result: "denied" });
     const code = lastCode();
@@ -59,16 +61,16 @@ describe("הצטרפות עם טלפון", () => {
     expect((await owner.query("select status, phone from users where id = $1", [user.userId])).rows[0]).toEqual({ status: "active", phone: E164 });
   });
 
-  test("טלפון לא תקין, סיסמה קצרה וקישור שפג לא שולחים מסרון", async () => {
+  test("טלפון לא תקין, סיסמה קצרה וקישור שפג לא שולחים קוד", async () => {
     const { user, token } = await invited();
     for (const phone of ["", "03-1234567", "050-123", "+1 202 555 0100"]) expect(await startJoin(token, phone, PASSWORD)).toBe("phone");
     expect(await startJoin(token, PHONE, "קצר")).toBe("weak");
     await owner.query("update user_invites set expires_at = now() where user_id = $1", [user.userId]);
     expect(await startJoin(token, PHONE, PASSWORD)).toBe("expired");
-    expect(sms).not.toHaveBeenCalled();
+    expect(mail).not.toHaveBeenCalled();
   });
 
-  test("תיקון הטלפון מבטל את הקוד שנשלח למספר הקודם", async () => {
+  test("תיקון הטלפון מחליף את הקוד ואת המספר שנשמר", async () => {
     const { user, token } = await invited();
     await startJoin(token, "052-0000009", PASSWORD);
     const first = lastCode();
@@ -93,7 +95,7 @@ describe("הצטרפות עם טלפון", () => {
 });
 
 describe("כניסה דו-שלבית", () => {
-  test("הצטרפות, כניסה, ויציאה, והכול נרשם בלי הטלפון והקוד", async () => {
+  test("הצטרפות, כניסה, ויציאה, והכול נרשם בלי הטלפון, המייל והקוד", async () => {
     const { user, email } = await enrolled();
     const session = await signIn(email.toUpperCase());
     expect(await sessionUser(session)).toMatchObject({ id: user.userId, role: "agent", agencyId: a.id });
@@ -101,17 +103,17 @@ describe("כניסה דו-שלבית", () => {
     expect(await sessionUser(session)).toBeNull();
     const rows = (await owner.query("select action, details::text from audit_log where actor_user_id = $1 order by id", [user.userId])).rows;
     expect(rows.map((r) => r.action)).toEqual(["sms_code", "update", "sms_code", "login", "logout"]);
-    expect(rows.map((r) => r.details).join()).not.toMatch(/\d{6}/);
+    expect(rows.map((r) => r.details).join()).not.toMatch(/\d{6}|@/);
   });
 
   test("בלי מייל, טלפון וסיסמה נכונים לא נשלח קוד", async () => {
     const { email } = await enrolled();
-    sms.mockReset();
+    mail.mockReset();
     expect(await startLogin(email, "050-0000002", PASSWORD)).toEqual({ result: "denied" });
     expect(await startLogin(email, "", PASSWORD)).toEqual({ result: "denied" });
     expect(await startLogin(email, PHONE, "סיסמה-אחרת-לגמרי")).toEqual({ result: "denied" });
     expect(await startLogin("nobody@example.test", PHONE, PASSWORD)).toEqual({ result: "denied" });
-    expect(sms).not.toHaveBeenCalled();
+    expect(mail).not.toHaveBeenCalled();
   });
 
   test("קוד שגוי, קוד שפג וקוד של עובד אחר לא נכנסים", async () => {
@@ -152,26 +154,53 @@ describe("כניסה דו-שלבית", () => {
     expect(await startLogin(email, PHONE, PASSWORD)).toEqual({ result: "denied" });
   });
 
-  test("שליחה חוזרת מחליפה את הקוד, ואחרי חמישה מסרונים בשעה נעצרת", async () => {
+  test("שליחה חוזרת מחליפה את הקוד, ואחרי חמישה קודים בשעה נעצרת", async () => {
     const { user, email } = await enrolled();
     const c = await challenge(email), first = lastCode();
     expect(await resendLoginCode(c)).toBe("ok");
     if (first !== lastCode()) expect(await finishLogin(c, first)).toEqual({ result: "code" });
     for (let i = 0; i < 3; i++) expect(await resendLoginCode(c)).toBe("ok");
-    const sent = sms.mock.calls.length;
+    const sent = mail.mock.calls.length;
     expect(await resendLoginCode(c)).toBe("limit");
     expect(await startLogin(email, PHONE, PASSWORD)).toEqual({ result: "limit" });
-    expect(sms).toHaveBeenCalledTimes(sent);
+    expect(mail).toHaveBeenCalledTimes(sent);
     await owner.query("update users set sms_window_at = now() - interval '61 minutes' where id = $1", [user.userId]);
     expect(await resendLoginCode(c)).toBe("ok");
   });
 
-  test("תקלה בשליחת המסרון מוחזרת למשתמש", async () => {
+  test("תקלה בשליחת הקוד מוחזרת למשתמש", async () => {
     const { email } = await enrolled();
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
-    sms.mockRejectedValueOnce(new Error("down"));
-    expect(await startLogin(email, PHONE, PASSWORD)).toEqual({ result: "sms" });
+    mail.mockRejectedValueOnce(new Error("down"));
+    expect(await startLogin(email, PHONE, PASSWORD)).toEqual({ result: "send" });
     expect(log).toHaveBeenCalledOnce();
+    log.mockRestore();
+  });
+
+  test("עם LOGIN_CODE_CHANNEL=sms הקוד הולך לטלפון, גם למי שהצטרף במייל", async () => {
+    const x = await enrolled(), y = await invited();
+    vi.stubEnv("LOGIN_CODE_CHANNEL", "sms");
+    mail.mockReset();
+    const smsCode = () => /\d{6}/.exec(sms.mock.lastCall![1])![0];
+    const c = await challenge(x.email);
+    expect(sms).toHaveBeenLastCalledWith(E164, expect.stringMatching(/\d{6}/));
+    expect(sms.mock.lastCall![1].length).toBeLessThanOrEqual(70);
+    expect(await resendLoginCode(c)).toBe("ok");
+    expect((await finishLogin(c, smsCode())).result).toBe("ok");
+    expect(await startJoin(y.token, PHONE, PASSWORD)).toBe("ok");
+    expect(await resendJoinCode(y.token)).toBe("ok");
+    expect(await finishJoin(y.token, smsCode())).toBe("ok");
+    expect(sms).toHaveBeenCalledTimes(4);
+    expect(mail).not.toHaveBeenCalled();
+  });
+
+  test("ערוץ לא מוכר לא שולח כלום", async () => {
+    const { email } = await enrolled();
+    mail.mockReset();
+    vi.stubEnv("LOGIN_CODE_CHANNEL", "whatsapp");
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await startLogin(email, PHONE, PASSWORD)).toEqual({ result: "send" });
+    expect(mail).not.toHaveBeenCalled();
     log.mockRestore();
   });
 
