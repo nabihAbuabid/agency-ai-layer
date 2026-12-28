@@ -1,6 +1,6 @@
--- קוד במסרון במקום אפליקציית אימות: הטלפון נקבע ומאומת בהצטרפות, וכל כניסה דורשת קוד חדש.
+-- קוד במייל במקום אפליקציית אימות: בהצטרפות קובעים טלפון ומאמתים את המייל, וכל כניסה דורשת קוד חדש.
 --
--- למי שכבר הצטרף אין טלפון מאומת, ולכן הוא חוזר למצב "ממתין להצטרפות" וצריך קישור חדש.
+-- למי שכבר הצטרף אין טלפון רשום, ולכן הוא חוזר למצב "ממתין להצטרפות" וצריך קישור חדש.
 
 update users set status = 'invited' where status = 'active';
 delete from sessions;
@@ -11,8 +11,8 @@ alter table users
   drop column totp_secret_enc,
   drop column totp_last_step,
   add column phone text check (phone ~ '^\+9725[0-9]{8}$'),
-  add column sms_count int not null default 0,
-  add column sms_window_at timestamptz,
+  add column code_count int not null default 0,
+  add column code_window_at timestamptz,
   add constraint users_active_check check (status <> 'active' or (password_hash is not null and phone is not null));
 update users set password_hash = null, failed_attempts = 0, locked_until = null;
 
@@ -43,31 +43,31 @@ drop function app.invite_open(text, text);
 drop function app.invite_accept(text, text, bigint);
 
 create function app.auth_lookup(p_email text)
-returns table (id uuid, password_hash text, phone text, locked boolean)
+returns table (id uuid, email text, password_hash text, phone text, locked boolean)
 language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
-  select u.id, u.password_hash, u.phone, coalesce(u.locked_until > now(), false)
+  select u.id, u.email, u.password_hash, u.phone, coalesce(u.locked_until > now(), false)
   from public.users u where u.email = lower(trim(p_email)) and u.status = 'active'
 $$;
 
--- עד חמישה מסרונים בשעה לעובד, כדי שאי אפשר יהיה להציף טלפון או לצבור חיוב. נעילת השורה מסדרת בקשות מקבילות.
-create function app.sms_allow(p_user uuid) returns boolean
+-- עד חמישה קודים בשעה לעובד, כדי שאי אפשר יהיה להציף תיבת מייל או לנחש קודים בלי סוף. נעילת השורה מסדרת בקשות מקבילות.
+create function app.code_allow(p_user uuid) returns boolean
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 begin
   update public.users set
-    sms_count = case when sms_window_at > now() - interval '1 hour' then sms_count + 1 else 1 end,
-    sms_window_at = case when sms_window_at > now() - interval '1 hour' then sms_window_at else now() end
-  where id = p_user and not coalesce(sms_window_at > now() - interval '1 hour' and sms_count >= 5, false);
+    code_count = case when code_window_at > now() - interval '1 hour' then code_count + 1 else 1 end,
+    code_window_at = case when code_window_at > now() - interval '1 hour' then code_window_at else now() end
+  where id = p_user and not coalesce(code_window_at > now() - interval '1 hour' and code_count >= 5, false);
   if not found then return false; end if;
   perform app.auth_act_as(p_user);
-  perform app.audit('sms_code', 'users', p_user::text);
+  perform app.audit('login_code', 'users', p_user::text);
   return true;
 end $$;
 
--- נקראת רק אחרי שהסיסמה והטלפון נבדקו. מחזירה false אם נשלחו יותר מדי מסרונים.
+-- נקראת רק אחרי שהסיסמה והטלפון נבדקו. מחזירה false אם נשלחו יותר מדי קודים.
 create function app.login_start(p_user uuid, p_token_hash text, p_code_hash text) returns boolean
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 begin
-  if not app.sms_allow(p_user) then return false; end if;
+  if not app.code_allow(p_user) then return false; end if;
   insert into public.login_codes (user_id, token_hash, code_hash, code_expires_at, expires_at)
   values (p_user, p_token_hash, p_code_hash, now() + interval '5 minutes', now() + interval '15 minutes')
   on conflict (user_id) do update set token_hash = excluded.token_hash, code_hash = excluded.code_hash,
@@ -75,9 +75,9 @@ begin
   return true;
 end $$;
 
-create function app.login_phone(p_token_hash text) returns text
+create function app.login_email(p_token_hash text) returns text
 language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
-  select u.phone from public.login_codes c join public.users u on u.id = c.user_id
+  select u.email from public.login_codes c join public.users u on u.id = c.user_id
   where c.token_hash = p_token_hash and c.expires_at > now() and u.status = 'active'
 $$;
 
@@ -89,7 +89,7 @@ begin
   where c.token_hash = p_token_hash and c.expires_at > now() and x.status = 'active'
     and (x.locked_until is null or x.locked_until <= now());
   if u is null then return 'expired'; end if;
-  if not app.sms_allow(u) then return 'limit'; end if;
+  if not app.code_allow(u) then return 'limit'; end if;
   update public.login_codes set code_hash = p_code_hash, code_expires_at = now() + interval '5 minutes'
   where token_hash = p_token_hash;
   return case when found then 'ok' else 'expired' end;
@@ -110,7 +110,7 @@ begin
     return 'code';
   end if;
   delete from public.login_codes where user_id = u;
-  update public.users set failed_attempts = 0, locked_until = null, sms_count = 0 where id = u;
+  update public.users set failed_attempts = 0, locked_until = null, code_count = 0 where id = u;
   delete from public.sessions where user_id = u and expires_at < now();
   insert into public.sessions (token_hash, user_id, expires_at) values (p_session_hash, u, now() + interval '12 hours');
   perform app.auth_act_as(u);
@@ -134,7 +134,7 @@ begin
   perform app.audit('invite', 'users', p_user::text);
 end $$;
 
--- phone מלא רק אחרי שנשלח אליו קוד, וכך רענון הדף נשאר בשלב הקוד.
+-- phone מלא רק אחרי שנשלח קוד, וכך רענון הדף נשאר בשלב הקוד.
 create function app.invite_open(p_token_hash text) returns table (email text, full_name text, phone text)
 language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
   select u.email, u.full_name, i.phone from public.user_invites i join public.users u on u.id = i.user_id
@@ -149,7 +149,7 @@ begin
   select i.user_id into u from public.user_invites i join public.users x on x.id = i.user_id
   where i.token_hash = p_token_hash and i.expires_at > now() and x.status = 'invited' and coalesce(p_phone, i.phone) is not null;
   if u is null then return 'expired'; end if;
-  if not app.sms_allow(u) then return 'limit'; end if;
+  if not app.code_allow(u) then return 'limit'; end if;
   update public.user_invites set phone = coalesce(p_phone, phone), password_hash = coalesce(p_password_hash, password_hash),
     code_hash = p_code_hash, code_expires_at = now() + interval '5 minutes', code_attempts = 0
   where token_hash = p_token_hash;
@@ -170,7 +170,7 @@ begin
   end if;
   delete from public.user_invites where user_id = i.user_id;
   perform app.auth_act_as(i.user_id);
-  update public.users set status = 'active', password_hash = i.password_hash, phone = i.phone, sms_count = 0
+  update public.users set status = 'active', password_hash = i.password_hash, phone = i.phone, code_count = 0
   where id = i.user_id and status = 'invited';
   return case when found then 'ok' else 'expired' end;
 end $$;
@@ -178,10 +178,10 @@ end $$;
 do $$
 declare f text;
 begin
-  foreach f in array array['auth_lookup(text)','login_start(uuid,text,text)','login_phone(text)','login_resend(text,text)',
+  foreach f in array array['auth_lookup(text)','login_start(uuid,text,text)','login_email(text)','login_resend(text,text)',
                            'login_verify(text,text,text)','invite_open(text)','invite_code(text,text,text,text)','invite_accept(text,text)'] loop
     execute format('alter function app.%s owner to aido_system', f);
     execute format('grant execute on function app.%s to aido_app', f);
   end loop;
 end $$;
-alter function app.sms_allow(uuid) owner to aido_system;
+alter function app.code_allow(uuid) owner to aido_system;

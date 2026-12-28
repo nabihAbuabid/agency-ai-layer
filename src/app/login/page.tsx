@@ -19,10 +19,10 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   return (
     <main className="narrow">
       <h1>כניסה</h1>
-      {joined && <p role="status">ההצטרפות הושלמה, והטלפון אומת. אפשר להיכנס.</p>}
+      {joined && <p role="status">ההצטרפות הושלמה, והמייל אומת. אפשר להיכנס.</p>}
       {expired && <p className="warn" role="alert">הכניסה לא הושלמה בזמן. צריך להתחיל מחדש.</p>}
       <div className="card">
-        <ActionForm action={enter} submit="שליחת קוד לטלפון">
+        <ActionForm action={enter} submit="שליחת קוד למייל">
           <label>מייל<input name="email" type="email" autoComplete="username" className="ltr" required /></label>
           <label>טלפון נייד<input name="phone" type="tel" autoComplete="tel" placeholder="050-0000000" className="ltr" required /></label>
           <label>סיסמה<input name="password" type="password" autoComplete="current-password" className="ltr" required /></label>

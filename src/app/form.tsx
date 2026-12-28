@@ -3,14 +3,17 @@ import { startTransition, useActionState, useEffect, useRef } from "react";
 
 export type FormState = { error?: string; link?: string; notice?: string };
 
+const START: FormState = {};
+
 /** טופס שמציג את השגיאה או את הקישור שהפעולה החזירה. */
 export function ActionForm({ action, submit, children, className, quiet }: {
   action: (state: FormState, data: FormData) => Promise<FormState>; submit: string; children?: React.ReactNode; className?: string; quiet?: boolean;
 }) {
-  const [state, run, pending] = useActionState(action, {});
+  const [state, run, pending] = useActionState(action, START);
   const form = useRef<HTMLFormElement>(null);
   // React מרוקן את הטופס אחרי כל שליחה. כאן מרוקנים רק בהצלחה, כדי שטעות בשדה אחד לא תמחק את האחרים.
-  useEffect(() => { if (!state.error) form.current?.reset(); }, [state]);
+  // ולא בטעינה, כי הדפדפן כבר מילא פרטים שמורים.
+  useEffect(() => { if (state !== START && !state.error) form.current?.reset(); }, [state]);
   return (
     <form ref={form} action={run} className={className} onSubmit={(e) => {
       e.preventDefault();
