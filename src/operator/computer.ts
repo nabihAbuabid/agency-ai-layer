@@ -15,6 +15,8 @@ export class Computer {
   private blockedWrite = false;
   private down = false;
   private upload: UploadFile | null = null;
+  /** מעבר דף שהתחיל והדף החדש עוד לא הופיע. */
+  private navigating = false;
   private constructor(readonly page: Page, readonly baseUrl: URL, private readonly waitForIdle: boolean) {}
 
   /** waitForIdle: להמתין שהרשת תשקוט אחרי כל צעד. נחוץ באתר שטוען נתונים ברקע, ומיותר מול מסכי הדמה. */
@@ -26,11 +28,19 @@ export class Computer {
     page.on("filechooser", (chooser) => void computer.choose(chooser));
     page.on("dialog", (dialog) => void dialog.dismiss());
     page.on("popup", (popup) => void popup.close());
+    page.on("request", (r) => {
+      if (r.isNavigationRequest() && r.frame() === page.mainFrame()) computer.navigating = true;
+    });
+    page.on("framenavigated", (frame) => {
+      if (frame === page.mainFrame()) computer.navigating = false;
+    });
     page.on("response", (r) => {
       if (r.request().isNavigationRequest() && r.frame() === page.mainFrame()) computer.down = r.status() >= 500;
     });
     page.on("requestfailed", (r) => {
-      if (r.isNavigationRequest() && r.frame() === page.mainFrame() && !computer.blockedWrite) computer.down = true;
+      if (!r.isNavigationRequest() || r.frame() !== page.mainFrame()) return;
+      computer.navigating = false;
+      if (!computer.blockedWrite) computer.down = true;
     });
     return computer;
   }
@@ -78,6 +88,8 @@ export class Computer {
   }
 
   async settle(): Promise<void> {
+    // אחרי שמירה הדף הישן עדיין "טעון" עד שהחדש מופיע. בלי ההמתנה, הצעד הבא מתנגש במעבר ונראה כאילו שורנס נפלה.
+    for (const until = Date.now() + 5000; this.navigating && Date.now() < until;) await this.page.waitForTimeout(10);
     await this.page.waitForLoadState("load").catch(() => {});
     if (this.waitForIdle) await this.page.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => {});
   }
