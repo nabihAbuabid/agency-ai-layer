@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomInt, scrypt, timingSafeEqual } from "node:crypto";
 import { env } from "@/env";
 
 const SCRYPT = { N: 2 ** 17, r: 8, p: 1, maxmem: 256 * 1024 * 1024 };
@@ -23,22 +23,10 @@ export async function checkPassword(password: string, stored: string | null): Pr
 export const newToken = () => randomBytes(32).toString("base64url");
 export const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 
-function key(): Buffer {
-  const k = Buffer.from(env("APP_ENCRYPTION_KEY"), "base64");
-  if (k.length !== 32) throw new Error("APP_ENCRYPTION_KEY must be 32 bytes in base64");
-  return k;
-}
-
-export function encrypt(plain: string): string {
-  const iv = randomBytes(12);
-  const c = createCipheriv("aes-256-gcm", key(), iv);
-  const data = Buffer.concat([c.update(plain, "utf8"), c.final()]);
-  return Buffer.concat([iv, c.getAuthTag(), data]).toString("base64");
-}
-
-export function decrypt(box: string): string {
-  const b = Buffer.from(box, "base64");
-  const d = createDecipheriv("aes-256-gcm", key(), b.subarray(0, 12), { authTagLength: 16 });
-  d.setAuthTag(b.subarray(12, 28));
-  return Buffer.concat([d.update(b.subarray(28)), d.final()]).toString("utf8");
+/** קוד של שש ספרות קל לנחש מתוך טביעה רגילה, ולכן הטביעה תלויה גם במפתח שלא נמצא במסד. */
+export const newCode = () => String(randomInt(1_000_000)).padStart(6, "0");
+export function hashCode(code: string): string {
+  const key = Buffer.from(env("APP_ENCRYPTION_KEY"), "base64");
+  if (key.length !== 32) throw new Error("APP_ENCRYPTION_KEY must be 32 bytes in base64");
+  return createHmac("sha256", key).update(code.replace(/\s/g, "")).digest("hex");
 }

@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { generateSecret } from "otplib";
 import { Client } from "pg";
-import { encrypt, hashPassword } from "@/auth/crypto";
+import { hashPassword } from "@/auth/crypto";
 import { env } from "@/env";
+
+const PHONE = "+972500000000";
 
 /** סוכנות הדגמה עם נתונים מומצאים בלבד. לא רץ על מסד שיש בו כבר סוכנויות. */
 async function main() {
@@ -13,14 +14,13 @@ async function main() {
     await db.query("begin");
     const password = randomUUID();
     const hash = await hashPassword(password);
-    const secret = generateSecret();
     const agency = (await db.query("insert into agencies (name) values ('סוכנות לדוגמה') returning id")).rows[0].id;
     const users: Record<string, string> = {};
     for (const [role, name] of [["owner", "דנה בעלים"], ["agent", "יואב סוכן"], ["referent", "מיכל רפרנטית"], ["billing", "רון גבייה"], ["platform_admin", "צוות AiDo"]]) {
       users[role] = (await db.query(
-        `insert into users (agency_id, email, full_name, role, status, password_hash, totp_secret_enc)
+        `insert into users (agency_id, email, full_name, role, status, password_hash, phone)
          values ($1, $2, $3, $4, 'active', $5, $6) returning id`,
-        [role === "platform_admin" ? null : agency, `${role.replace("_", "-")}@demo.example`, name, role, hash, encrypt(secret)])).rows[0].id;
+        [role === "platform_admin" ? null : agency, `${role.replace("_", "-")}@demo.example`, name, role, hash, PHONE])).rows[0].id;
     }
     const people = [["ישראלה בדיקה", "111111118", null, "overdue"], ["דוגמה מומצא", "222222226", "052-0000002", "ok"], ["פלונית אלמונית", null, "052-0000003", "unknown"]];
     for (const [i, [name, idNumber, phone, payment]] of people.entries()) {
@@ -37,7 +37,7 @@ async function main() {
         values ($1, $2, 'surense.update_field', '{"field":"phone","value":"050-0000001"}', 'demo', 'failed', 1, 'UNKNOWN_SCREEN', 'הופיע מסך לא מוכר', now())`, [agency, c]);
     }
     await db.query("commit");
-    console.log(`Demo users: owner@ agent@ referent@ billing@ platform-admin@demo.example\nPassword: ${password}\nAuthenticator key (all users): ${secret}`);
+    console.log(`Demo users: owner@ agent@ referent@ billing@ platform-admin@demo.example\nPassword: ${password}\nPhone (all users): ${PHONE}. With "npm run dev" and no TEXTME_API_TOKEN, codes are printed in its terminal`);
   } finally {
     await db.end();
   }
