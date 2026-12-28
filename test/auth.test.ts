@@ -49,6 +49,7 @@ describe("הצטרפות עם טלפון", () => {
     const { user, token, email } = await invited();
     expect(await startJoin(token, PHONE, PASSWORD)).toBe("ok");
     expect(sms).toHaveBeenCalledExactlyOnceWith(E164, expect.stringMatching(/\d{6}/));
+    expect(sms.mock.lastCall![1].length).toBeLessThanOrEqual(70);
     expect(await openInvite(token)).toMatchObject({ phone: E164 });
     expect(await startLogin(email, PHONE, PASSWORD)).toEqual({ result: "denied" });
     const code = lastCode();

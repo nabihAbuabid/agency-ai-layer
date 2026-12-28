@@ -12,7 +12,8 @@ export const MIN_PASSWORD = 12;
 /** הסיבה לכישלון בשליחה נרשמת בשרת בלי מספר הטלפון, והמשתמש רואה הודעה כללית. */
 async function sendCode(phone: string, code: string): Promise<"ok" | "sms"> {
   try {
-    await sendSms(phone, `קוד האימות שלך ל-AiDo: ${code}\nבתוקף ל-5 דקות. אין למסור אותו לאף אחד.`);
+    // עד 70 תווים: הודעה ארוכה יותר בעברית נשלחת כשני מסרונים.
+    await sendSms(phone, `קוד האימות ל-AiDo: ${code}\nבתוקף ל-5 דקות. לא למסור לאף אחד.`);
     return "ok";
   } catch (error) {
     console.error("SMS code not sent:", error instanceof Error ? error.message : error);

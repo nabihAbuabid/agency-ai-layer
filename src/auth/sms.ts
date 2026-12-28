@@ -1,20 +1,25 @@
 import { env } from "@/env";
 
-/** שולח מסרון דרך Twilio. בפיתוח בלי חשבון, ההודעה מודפסת לטרמינל ולא נשלחת. */
+/** שולח מסרון דרך TextMe. בפיתוח בלי חשבון, ההודעה מודפסת לטרמינל ולא נשלחת. */
 export async function sendSms(to: string, body: string): Promise<void> {
-  if (process.env.NODE_ENV === "development" && !process.env.TWILIO_ACCOUNT_SID) {
+  if (process.env.NODE_ENV === "development" && !process.env.TEXTME_API_TOKEN) {
     console.log(`[SMS, not sent] ${body}`);
     return;
   }
-  const sid = env("TWILIO_ACCOUNT_SID");
-  const response = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(sid)}/Messages.json`, {
+  const response = await fetch("https://my.textme.co.il/api", {
     method: "POST",
-    headers: { Authorization: `Basic ${Buffer.from(`${sid}:${env("TWILIO_AUTH_TOKEN")}`).toString("base64")}` },
-    body: new URLSearchParams({ To: to, From: env("TWILIO_FROM"), Body: body }),
+    headers: { Authorization: `Bearer ${env("TEXTME_API_TOKEN")}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ sms: {
+      user: { username: env("TEXTME_USERNAME") },
+      source: env("TEXTME_SOURCE"),
+      destinations: { phone: to.replace(/^\+972/, "") },
+      message: body,
+    } }),
     signal: AbortSignal.timeout(10_000),
   });
-  if (response.ok) return;
-  // רק מספר השגיאה: הטקסט של Twilio כולל את מספר הטלפון.
-  const { code } = (await response.json().catch(() => ({}))) as { code?: number };
-  throw new Error(`Twilio rejected the message: HTTP ${response.status}, code ${code ?? "unknown"}`);
+  // TextMe מחזיר HTTP 200 גם כשהשליחה נדחתה, ולכן קובע השדה status, שיכול להגיע גם כמחרוזת.
+  const { status } = (await response.json().catch(() => ({}))) as { status?: number | string };
+  if (response.ok && status !== undefined && String(status) === "0") return;
+  // רק מספר השגיאה: הטקסט של TextMe עלול לכלול את מספר הטלפון.
+  throw new Error(`TextMe rejected the message: HTTP ${response.status}, status ${status ?? "unknown"}`);
 }

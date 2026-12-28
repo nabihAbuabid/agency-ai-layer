@@ -12,32 +12,40 @@ test("מספר נייד מתקבל בכל צורת כתיבה, ומספר אחר
   expect(maskPhone("+972501234567")).not.toContain("123");
 });
 
-function twilio(response: Response) {
-  vi.stubEnv("TWILIO_ACCOUNT_SID", "AC1"); vi.stubEnv("TWILIO_AUTH_TOKEN", "secret"); vi.stubEnv("TWILIO_FROM", "AiDo");
+function textme(response: Response) {
+  vi.stubEnv("TEXTME_API_TOKEN", "secret"); vi.stubEnv("TEXTME_USERNAME", "agency"); vi.stubEnv("TEXTME_SOURCE", "AiDo");
   const fetch = vi.fn<typeof globalThis.fetch>(async () => response);
   vi.stubGlobal("fetch", fetch);
   return fetch;
 }
 
-test("ההודעה נשלחת ל-Twilio בפורמט שלו", async () => {
-  const fetch = twilio(new Response("{}", { status: 201 }));
-  await sendSms("+972501234567", "קוד 123456");
-  const [url, init] = fetch.mock.calls[0];
-  expect(url).toBe("https://api.twilio.com/2010-04-01/Accounts/AC1/Messages.json");
-  expect((init!.headers as Record<string, string>).Authorization).toBe(`Basic ${btoa("AC1:secret")}`);
-  expect(Object.fromEntries(init!.body as URLSearchParams)).toEqual({ To: "+972501234567", From: "AiDo", Body: "קוד 123456" });
+test("ההודעה נשלחת ל-TextMe בפורמט שלו", async () => {
+  for (const status of [0, "0"]) {
+    const fetch = textme(Response.json({ status, message: "SMS will be sent", shipment_id: "x" }));
+    await sendSms("+972501234567", "קוד 123456");
+    const [url, init] = fetch.mock.calls[0];
+    expect(url).toBe("https://my.textme.co.il/api");
+    expect((init!.headers as Record<string, string>).Authorization).toBe("Bearer secret");
+    expect(JSON.parse(init!.body as string)).toEqual({
+      sms: { user: { username: "agency" }, source: "AiDo", destinations: { phone: "501234567" }, message: "קוד 123456" },
+    });
+  }
 });
 
-test("דחייה של Twilio נזרקת עם מספר השגיאה ובלי הטלפון", async () => {
-  twilio(Response.json({ code: 21608, message: "The number +972501234567 is unverified" }, { status: 400 }));
+test("דחייה של TextMe נזרקת גם כשהיא מגיעה כ-HTTP 200, עם מספר השגיאה ובלי הטלפון", async () => {
+  textme(Response.json({ status: 515, message: "source for 0501234567 is not verified" }));
   const error = await sendSms("+972501234567", "x").catch((e: Error) => e);
-  expect(String(error)).toContain("21608");
-  expect(String(error)).not.toContain("97250");
+  expect(String(error)).toContain("515");
+  expect(String(error)).not.toContain("501234567");
+  textme(new Response("<html>", { status: 200 }));
+  await expect(sendSms("+972501234567", "x")).rejects.toThrow(/unknown/);
+  textme(Response.json({ status: 0 }, { status: 502 }));
+  await expect(sendSms("+972501234567", "x")).rejects.toThrow(/502/);
 });
 
-test("בלי הגדרות של Twilio השליחה נכשלת, ולא מדפיסה את הקוד", async () => {
-  vi.stubEnv("NODE_ENV", "production"); vi.stubEnv("TWILIO_ACCOUNT_SID", "");
+test("בלי הגדרות של TextMe השליחה נכשלת, ולא מדפיסה את הקוד", async () => {
+  vi.stubEnv("NODE_ENV", "production"); vi.stubEnv("TEXTME_API_TOKEN", "");
   const log = vi.spyOn(console, "log");
-  await expect(sendSms("+972501234567", "123456")).rejects.toThrow(/TWILIO_ACCOUNT_SID/);
+  await expect(sendSms("+972501234567", "123456")).rejects.toThrow(/TEXTME_API_TOKEN/);
   expect(log).not.toHaveBeenCalled();
 });
