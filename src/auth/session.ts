@@ -38,6 +38,8 @@ const current = cache(async (): Promise<{ user: SessionUser; ctx: UserContext } 
   return { user, ctx: { userId: user.id, role: user.role, agencyId } };
 });
 
+/** ל-route handler, שמחזיר קוד שגיאה ולא מעביר לדף אחר. */
+export const currentSession = () => current();
 export const isSignedIn = async () => (await current()) !== null;
 
 /** נקרא בתחילת כל דף ופעולה. תפקיד שלא ברשימה מקבל "לא נמצא". */
