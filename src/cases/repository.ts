@@ -5,6 +5,10 @@ import { audit, type Tx } from "@/db/context";
  * ולכן אין לקרוא טבלאות של לקוחות מהאתר בדרך אחרת.
  */
 
+/** מאיפה נקרא התיק. קריאה של סוכן ה-AI נרשמת על שם העובד ששאל, עם סימון. */
+export type Via = "chat";
+const via = (v?: Via) => (v ? { via: v } : {});
+
 export type CustomerRow = {
   id: string; full_name: string; phone: string | null; email: string | null;
   payment_status: "unknown" | "ok" | "overdue"; agent_name: string | null;
@@ -24,7 +28,7 @@ export async function listCustomers(tx: Tx, search = ""): Promise<CustomerRow[]>
 
 const SECTIONS = {
   consents: "select id, kind, scope, status, signed_at, valid_until from consents where customer_id = $1 order by created_at desc",
-  policies: `select id, insurer, branch, policy_number, premium_monthly, starts_on, ends_on, source, fetched_at
+  policies: `select id, insurer, branch, policy_number, coverages::text as coverages, premium_monthly, starts_on, ends_on, source, fetched_at
              from policies where customer_id = $1 order by branch, insurer`,
   findings: `select f.id, f.kind, f.branch, f.reason, f.source, f.priority, f.decision, f.decision_reason, f.decided_at, u.full_name as decided_by_name, f.outcome
              from findings f left join users u on u.id = f.decided_by where f.customer_id = $1 order by f.priority, f.created_at`,
@@ -39,7 +43,7 @@ export type CustomerCase = {
   full: ({ identity: CaseRow | null } & Record<keyof typeof SECTIONS, CaseRow[]>) | null;
 };
 
-export async function getCase(tx: Tx, customerId: string): Promise<CustomerCase | null> {
+export async function getCase(tx: Tx, customerId: string, from?: Via): Promise<CustomerCase | null> {
   const { rows } = await tx.query(
     `select c.id, c.full_name, c.phone, c.email, c.payment_status, c.preferred_channel, c.agent_id,
             u.full_name as agent_name, app.can_view_case(c.id) as full_access
@@ -61,7 +65,7 @@ export async function getCase(tx: Tx, customerId: string): Promise<CustomerCase 
   }
   await audit(tx, {
     action: "view", entity: "customers", entityId: customerId, customerId,
-    details: { scope: full ? "full" : "contact" },
+    details: { scope: full ? "full" : "contact", ...via(from) },
   });
   return { customer, full };
 }
@@ -81,3 +85,52 @@ export async function decideFinding(tx: Tx, f: {
     [f.decision, f.reason, f.id, f.customerId, f.seenDecision, f.seenAt]);
   return rowCount === 1;
 }
+
+/** רשימה מקוצרת לצ'אט: עד 50 שורות, ומספר השורות הכולל. */
+export type Listed<T> = { rows: T[]; total: number };
+type Found = { customer_id: string; customer: string };
+
+async function list<T extends Found>(tx: Tx, entity: string, from: Via, sql: string, values: unknown[]): Promise<Listed<T>> {
+  const { rows } = await tx.query<T & { total: string }>(`select *, count(*) over () as total from (${sql}) found order by ord, customer, customer_id limit 50`, values);
+  await audit(tx, { action: "view_list", entity, details: { customer_ids: [...new Set(rows.map((r) => r.customer_id))], ...via(from) } });
+  return { rows, total: Number(rows[0]?.total ?? 0) };
+}
+
+export const searchCustomers = (tx: Tx, name: string, from: Via) => list<Found & { agent_name: string | null }>(tx, "customers", from,
+  `select c.id as customer_id, c.full_name as customer, u.full_name as agent_name, 0 as ord
+   from customers c left join users u on u.id = c.agent_id
+   where app.can_view_case(c.id) and ($1 = '' or strpos(lower(c.full_name), lower($1)) > 0)`, [name.trim()]);
+
+const validConsent = (kind: string) => `not exists (select from consents s where s.customer_id = c.id and s.kind = '${kind}' and s.status = 'signed'
+  and (s.valid_until is null or s.valid_until >= (now() at time zone 'Asia/Jerusalem')::date))`;
+/** מה יכול להיות חסר בתיק. הרשאה חסרה היא גם הרשאה שלא נחתמה, בוטלה או פגה. */
+const MISSING = {
+  phone: "c.phone is null", id_number: "i.id_number is null", id_issue_date: "i.id_issue_date is null", birth_date: "i.birth_date is null",
+  maslaka: validConsent("maslaka"), policies: validConsent("policies"), har_habituach: validConsent("har_habituach"),
+} as const;
+export type Missing = keyof typeof MISSING;
+export const MISSING_KINDS = Object.keys(MISSING) as [Missing, ...Missing[]];
+
+export const listMissing = (tx: Tx, what: Missing, from: Via) => list<Found>(tx, "customers", from,
+  `select c.id as customer_id, c.full_name as customer, 0 as ord
+   from customers c left join customer_identity i on i.customer_id = c.id
+   where app.can_view_case(c.id) and ${MISSING[what]}`, []);
+
+export type FindingFilter = { customerId?: string; decision?: string; branch?: string };
+export const listFindings = (tx: Tx, f: FindingFilter, from: Via) => list<Found & {
+  id: string; kind: string; branch: string; reason: string; source: string; priority: number; decision: string; outcome: string | null; created_at: Date;
+}>(tx, "findings", from,
+  `select f.id, f.kind, f.branch, f.reason, f.source, f.priority, f.decision, f.outcome, f.created_at,
+          c.id as customer_id, c.full_name as customer, f.priority as ord
+   from findings f join customers c on c.id = f.customer_id
+   where ($1::uuid is null or f.customer_id = $1) and ($2::text is null or f.decision = $2) and ($3::text is null or f.branch = $3)`,
+  [f.customerId ?? null, f.decision ?? null, f.branch ?? null]);
+
+export const listFailures = (tx: Tx, customerId: string | undefined, from: Via) => list<Found & {
+  id: string; kind: string; status: string; attempts: number; reason: string; run_at: Date; created_at: Date;
+}>(tx, "jobs", from,
+  `select j.id, j.kind, j.status, j.attempts, j.reason, j.run_at, j.created_at,
+          c.id as customer_id, c.full_name as customer, case j.status when 'failed' then 0 else 1 end as ord
+   from jobs j join customers c on c.id = j.customer_id
+   where (j.status = 'failed' or (j.status = 'queued' and j.reason_code is not null)) and ($1::uuid is null or j.customer_id = $1)`,
+  [customerId ?? null]);

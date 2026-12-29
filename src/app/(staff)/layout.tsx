@@ -7,6 +7,7 @@ import { ROLE } from "../labels";
 
 const NAV: [string, string, Role[]][] = [
   ["/", "לקוחות", ["owner", "agent", "referent", "billing", "platform_admin"]],
+  ["/chat", "צ'אט", ["owner", "agent", "referent"]],
   ["/failures", "כשלים", ["owner", "agent", "referent", "platform_admin"]],
   ["/staff", "עובדים", ["owner"]],
   ["/access", "גישת מנהל מערכת", ["owner", "platform_admin"]],

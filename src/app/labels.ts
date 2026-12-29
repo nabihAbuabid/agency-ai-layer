@@ -28,6 +28,8 @@ export const ACTIONS: Record<string, string> = {
 const TERMS: Record<string, string> = {
   customers: "פרטי קשר", customer_identity: "פרטי זיהוי", customer_assignments: "שיוך רפרנט", documents: "מסמך", consents: "הסכמה",
   policies: "פוליסה", findings: "ממצא", communications: "פנייה", access_grants: "גישת מנהל מערכת", users: "עובד", jobs: "משימה",
+  chat_conversations: "שיחה בצ'אט", chat_messages: "הודעה בצ'אט", chat_actions: "פעולה מהצ'אט", chat: "דרך הצ'אט", customer_ids: "לקוחות", author: "כותב", body: "תוכן",
+  conversation_id: "שיחה", message_id: "שאלה", kind: "סוג", payload: "פרטים", delete_after: "מועד מחיקה", asked_at: "מועד שאלה", seq: "מספר",
   audit_log: "יומן פעולות", surense: "שורנס", full_name: "שם", phone: "טלפון", email: "מייל", preferred_channel: "ערוץ מועדף",
   payment_status: "מצב תשלום", agent_id: "סוכן מטפל", user_id: "עובד", id_number: "תעודת זהות", id_issue_date: "תאריך הנפקה", birth_date: "תאריך לידה",
   role: "תפקיד", status: "מצב", reason: "סיבה", decision: "החלטה", decision_reason: "נימוק", decided_by: "מי החליט", decided_at: "מועד החלטה", finding_id: "ממצא", outcome: "תוצאה", expires_at: "תוקף",

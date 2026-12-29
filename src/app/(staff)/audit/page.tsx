@@ -44,7 +44,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
           <tbody>{rows.map((r) => (
             <tr key={r.id}><td>{dateTime(r.at)}</td><td>{r.actor ?? (r.actor_kind === "user" ? "צוות AiDo" : ACTOR[r.actor_kind as keyof typeof ACTOR])}</td>
               <td>{ACTIONS[r.action] ?? label(r.action)}</td><td>{r.customer ?? (r.customer_id && <span className="ltr">{r.customer_id}</span>)}</td>
-              <td className="muted">{[r.entity, ...(r.details.fields ?? []), r.details.phase, r.details.code].filter(Boolean).map(term).join(", ")}</td></tr>
+              <td className="muted">{[r.entity, ...(r.details.fields ?? []), r.details.phase, r.details.code, r.details.via].filter(Boolean).map(term).join(", ")}</td></tr>
           ))}</tbody></table>
       )}{rows.length === PAGE && <Link href={`/audit?${older}`} prefetch={false}>רשומות ישנות יותר</Link>}</div>
     </>

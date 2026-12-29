@@ -1,4 +1,5 @@
 import { revalidatePath } from "next/cache";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { isUuid, requireUser } from "@/auth/session";
@@ -91,6 +92,7 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
   return (
     <>
       <h1>{customer.full_name}</h1>
+      {full && user.role !== "platform_admin" && <p><Link href={`/chat?customer=${id}`} prefetch={false}>לשאול את סוכן ה-AI על התיק</Link></p>}
       <section className="card"><h2>פרטי קשר</h2><dl>
         <dt>טלפון</dt><dd><span className="ltr">{customer.phone ?? "חסר"}</span></dd>
         <dt>מייל</dt><dd><span className="ltr">{customer.email ?? "חסר"}</span></dd>
