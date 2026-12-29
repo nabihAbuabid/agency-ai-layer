@@ -5,9 +5,9 @@ export type FormState = { error?: string; link?: string; notice?: string };
 
 const START: FormState = {};
 
-/** טופס שמציג את השגיאה או את הקישור שהפעולה החזירה. */
+/** טופס שמציג את השגיאה או את הקישור שהפעולה החזירה. עם כמה כפתורים, הערך של הכפתור שנלחץ נשלח בשדה choice. */
 export function ActionForm({ action, submit, children, className, quiet }: {
-  action: (state: FormState, data: FormData) => Promise<FormState>; submit: string; children?: React.ReactNode; className?: string; quiet?: boolean;
+  action: (state: FormState, data: FormData) => Promise<FormState>; submit: string | { value: string; text: string; quiet?: boolean }[]; children?: React.ReactNode; className?: string; quiet?: boolean;
 }) {
   const [state, run, pending] = useActionState(action, START);
   const form = useRef<HTMLFormElement>(null);
@@ -17,13 +17,17 @@ export function ActionForm({ action, submit, children, className, quiet }: {
   return (
     <form ref={form} action={run} className={className} onSubmit={(e) => {
       e.preventDefault();
-      const data = new FormData(e.currentTarget);
+      const data = new FormData(e.currentTarget, (e.nativeEvent as SubmitEvent).submitter);
       startTransition(() => run(data));
     }}>
       {state.error && <p className="warn" role="alert">{state.error}</p>}
       {state.notice && <p role="status">{state.notice}</p>}
       {children}
-      <button disabled={pending} className={quiet ? "quiet" : undefined}>{submit}</button>
+      {typeof submit === "string" ? <button disabled={pending} className={quiet ? "quiet" : undefined}>{submit}</button> : (
+        <div className="row">{submit.map((b) => (
+          <button key={b.value} name="choice" value={b.value} disabled={pending} className={b.quiet ? "quiet" : undefined}>{b.text}</button>
+        ))}</div>
+      )}
       {state.link && (
         <p role="status">קישור הצטרפות חד-פעמי, בתוקף ל-72 שעות. הוא מוצג רק עכשיו ולא נשלח לבד, ולכן צריך להעתיק ולשלוח אותו לעובד:<br /><span className="secret">{state.link}</span></p>
       )}
