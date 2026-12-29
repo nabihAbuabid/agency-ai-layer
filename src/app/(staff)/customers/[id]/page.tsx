@@ -1,7 +1,8 @@
 import { revalidatePath } from "next/cache";
 import { notFound } from "next/navigation";
+import { z } from "zod";
 import { isUuid, requireUser } from "@/auth/session";
-import { getCase, type CaseRow } from "@/cases/repository";
+import { decideFinding, getCase, type CaseRow } from "@/cases/repository";
 import { withUser } from "@/db/context";
 import { ActionForm, type FormState } from "../../../form";
 import { date, dateTime, label, PAYMENT } from "../../../labels";
@@ -16,6 +17,45 @@ function Section({ title, rows, columns }: { title: string; rows: CaseRow[]; col
           <tbody>{rows.map((r) => <tr key={String(r.id)}>{columns.map(([t, show]) => <td key={t}>{show(r)}</td>)}</tr>)}</tbody></table>
       )}
     </section>
+  );
+}
+
+const choice = z.object({
+  choice: z.enum(["approved", "rejected"]),
+  reason: z.string().trim().max(500).transform((v) => v || null),
+});
+
+async function decide(customerId: string, findingId: string, seenDecision: string, seenAt: string | null, _: FormState, data: FormData): Promise<FormState> {
+  "use server";
+  const { ctx } = await requireUser("owner", "agent");
+  if (!isUuid(customerId) || !isUuid(findingId)) return { error: "הממצא לא נמצא." };
+  const input = choice.safeParse(Object.fromEntries(data));
+  if (!input.success) return { error: "צריך לבחור אישור או דחייה. הנימוק הוא עד 500 תווים." };
+  const { choice: decision, reason } = input.data;
+  if (decision === "rejected" && (reason?.length ?? 0) < 2) return { error: "כדי לדחות ממצא צריך לכתוב נימוק." };
+  const saved = await withUser(ctx, (tx) => decideFinding(tx, { id: findingId, customerId, seenDecision, seenAt, decision, reason }));
+  revalidatePath(`/customers/${customerId}`);
+  return saved ? {} : { error: "ההחלטה השתנתה בינתיים. כדאי לבדוק מה מופיע עכשיו לפני שמחליטים שוב." };
+}
+
+/** ההחלטה הנוכחית, ולמי שרשאי להחליט גם הטופס. */
+function FindingDecision({ row, customerId, canDecide }: { row: CaseRow; customerId: string; canDecide: boolean }) {
+  const decided = row.decision !== "pending";
+  const at = row.decided_at ? new Date(row.decided_at).toISOString() : null;
+  const form = canDecide && (
+    <ActionForm action={decide.bind(null, customerId, String(row.id), String(row.decision), at)}
+      submit={[{ value: "approved", text: "אישור" }, { value: "rejected", text: "דחייה", quiet: true }]}>
+      <label>נימוק (חובה בדחייה)<textarea name="reason" rows={2} maxLength={500} /></label>
+    </ActionForm>
+  );
+  return (
+    <div className="decision">
+      <strong>{label(row.decision)}</strong>
+      {decided && <div className="muted">{String(row.decided_by_name ?? "")}, {dateTime(row.decided_at)}</div>}
+      {row.decision_reason && <p>{String(row.decision_reason)}</p>}
+      {/* המפתח סוגר את "שינוי ההחלטה" אחרי שנשמרה החלטה חדשה. */}
+      {form && (decided ? <details key={at}><summary>שינוי ההחלטה</summary>{form}</details> : form)}
+    </div>
   );
 }
 
@@ -77,7 +117,7 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
         </section>
       )}
       {full && <>
-        <Section title="ממצאים" rows={full.findings} columns={[["סוג", (r) => label(r.kind)], ["תחום", (r) => label(r.branch)], ["נימוק", (r) => String(r.reason)], ["מקור", (r) => String(r.source)], ["החלטה", (r) => label(r.decision)]]} />
+        <Section title="ממצאים" rows={full.findings} columns={[["סוג", (r) => label(r.kind)], ["תחום", (r) => label(r.branch)], ["נימוק", (r) => String(r.reason)], ["מקור", (r) => String(r.source)], ["החלטה", (r) => <FindingDecision row={r} customerId={id} canDecide={user.role === "owner" || user.role === "agent"} />]]} />
         <Section title="פוליסות" rows={full.policies} columns={[["חברה", (r) => String(r.insurer)], ["תחום", (r) => label(r.branch)], ["מספר", (r) => <span className="ltr">{String(r.policy_number ?? "חסר")}</span>], ["פרמיה חודשית", (r) => r.premium_monthly ? `${r.premium_monthly} ₪` : "לא ידוע"], ["מקור", (r) => label(r.source)], ["נשלף", (r) => dateTime(r.fetched_at)]]} />
         <Section title="הסכמות" rows={full.consents} columns={[["סוג", (r) => label(r.kind)], ["היקף", (r) => String(r.scope)], ["מצב", (r) => label(r.status)], ["נחתם", (r) => date(r.signed_at)], ["בתוקף עד", (r) => date(r.valid_until)]]} />
         <Section title="מסמכים" rows={full.documents} columns={[["סוג", (r) => label(r.kind)], ["קובץ", (r) => String(r.file_name)], ["קריאה", (r) => label(r.read_status)], ["נקלט", (r) => dateTime(r.created_at)]]} />

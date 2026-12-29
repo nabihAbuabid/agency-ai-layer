@@ -31,3 +31,14 @@ button:disabled { opacity: .6; }
 dl { display: grid; grid-template-columns: max-content 1fr; gap: .3rem 1.2rem; margin: 0; }
 dt { color: var(--muted); } dd { margin: 0; }
 hr { border: 0; border-top: 1px solid var(--line); margin: 1rem 0; }
+.decision { min-width: 230px; }
+.decision p { margin: .3rem 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.decision label { margin: .5rem 0; }
+summary { color: var(--accent); cursor: pointer; }
+/* בנייד כל ממצא מוצג כרשימה, כדי שכפתורי ההחלטה לא יהיו מחוץ למסך. */
+@media (max-width: 640px) {
+  table:has(.decision) thead { display: none; }
+  table:has(.decision) :is(tbody, tr, td) { display: block; }
+  table:has(.decision) td { border-bottom: 0; padding: .2rem 0; }
+  table:has(.decision) tr { border-bottom: 1px solid var(--line); padding: .6rem 0; }
+}

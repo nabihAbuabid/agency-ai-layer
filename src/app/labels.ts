@@ -30,7 +30,7 @@ const TERMS: Record<string, string> = {
   policies: "פוליסה", findings: "ממצא", communications: "פנייה", access_grants: "גישת מנהל מערכת", users: "עובד", jobs: "משימה",
   audit_log: "יומן פעולות", surense: "שורנס", full_name: "שם", phone: "טלפון", email: "מייל", preferred_channel: "ערוץ מועדף",
   payment_status: "מצב תשלום", agent_id: "סוכן מטפל", user_id: "עובד", id_number: "תעודת זהות", id_issue_date: "תאריך הנפקה", birth_date: "תאריך לידה",
-  role: "תפקיד", status: "מצב", reason: "סיבה", decision: "החלטה", outcome: "תוצאה", expires_at: "תוקף",
+  role: "תפקיד", status: "מצב", reason: "סיבה", decision: "החלטה", decision_reason: "נימוק", decided_by: "מי החליט", decided_at: "מועד החלטה", finding_id: "ממצא", outcome: "תוצאה", expires_at: "תוקף",
   started: "התחילה", finished: "הסתיימה", stopped: "נעצרה",
 };
 export const term = (key: string) => TERMS[key] ?? key;
