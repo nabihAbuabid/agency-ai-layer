@@ -5,14 +5,17 @@ import { z } from "zod";
 import { isUuid, requireUser } from "@/auth/session";
 import { decideFinding, getCase, type CaseRow } from "@/cases/repository";
 import { withUser } from "@/db/context";
+import { DocumentError, removeDocument } from "@/documents/documents";
 import { ActionForm, type FormState } from "../../../form";
 import { date, dateTime, label, PAYMENT } from "../../../labels";
+import { UploadDocument } from "./upload";
 
 type Column = [title: string, show: (r: CaseRow) => React.ReactNode];
 
-function Section({ title, rows, columns }: { title: string; rows: CaseRow[]; columns: Column[] }) {
+function Section({ title, rows, columns, children }: { title: string; rows: CaseRow[]; columns: Column[]; children?: React.ReactNode }) {
   return (
     <section className="card"><h2>{title}</h2>
+      {children}
       {rows.length === 0 ? <p className="muted">אין רשומות.</p> : (
         <table><thead><tr>{columns.map(([t]) => <th key={t}>{t}</th>)}</tr></thead>
           <tbody>{rows.map((r) => <tr key={String(r.id)}>{columns.map(([t, show]) => <td key={t}>{show(r)}</td>)}</tr>)}</tbody></table>
@@ -37,6 +40,21 @@ async function decide(customerId: string, findingId: string, seenDecision: strin
   const saved = await withUser(ctx, (tx) => decideFinding(tx, { id: findingId, customerId, seenDecision, seenAt, decision, reason }));
   revalidatePath(`/customers/${customerId}`);
   return saved ? {} : { error: "ההחלטה השתנתה בינתיים. כדאי לבדוק מה מופיע עכשיו לפני שמחליטים שוב." };
+}
+
+async function remove(customerId: string, id: string): Promise<FormState> {
+  "use server";
+  const { ctx } = await requireUser("owner", "agent", "referent");
+  if (!isUuid(customerId) || !isUuid(id)) return { error: "המסמך לא נמצא." };
+  try {
+    await removeDocument(ctx, { id, customerId });
+  } catch (error) {
+    if (error instanceof DocumentError) return { error: error.message };
+    console.error("Document delete failed", error instanceof Error ? error.message : "unknown");
+    return { error: "המסמך לא נמחק בגלל תקלה. אפשר לנסות שוב." };
+  }
+  revalidatePath(`/customers/${customerId}`);
+  return {};
 }
 
 /** ההחלטה הנוכחית, ולמי שרשאי להחליט גם הטופס. */
@@ -122,7 +140,15 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
         <Section title="ממצאים" rows={full.findings} columns={[["סוג", (r) => label(r.kind)], ["תחום", (r) => label(r.branch)], ["נימוק", (r) => String(r.reason)], ["מקור", (r) => String(r.source)], ["החלטה", (r) => <FindingDecision row={r} customerId={id} canDecide={user.role === "owner" || user.role === "agent"} />]]} />
         <Section title="פוליסות" rows={full.policies} columns={[["חברה", (r) => String(r.insurer)], ["תחום", (r) => label(r.branch)], ["מספר", (r) => <span className="ltr">{String(r.policy_number ?? "חסר")}</span>], ["פרמיה חודשית", (r) => r.premium_monthly ? `${r.premium_monthly} ₪` : "לא ידוע"], ["מקור", (r) => label(r.source)], ["נשלף", (r) => dateTime(r.fetched_at)]]} />
         <Section title="הסכמות" rows={full.consents} columns={[["סוג", (r) => label(r.kind)], ["היקף", (r) => String(r.scope)], ["מצב", (r) => label(r.status)], ["נחתם", (r) => date(r.signed_at)], ["בתוקף עד", (r) => date(r.valid_until)]]} />
-        <Section title="מסמכים" rows={full.documents} columns={[["סוג", (r) => label(r.kind)], ["קובץ", (r) => String(r.file_name)], ["קריאה", (r) => label(r.read_status)], ["נקלט", (r) => dateTime(r.created_at)]]} />
+        <Section title="מסמכים" rows={full.documents} columns={[["סוג", (r) => label(r.kind)], ["קובץ", (r) => user.role === "platform_admin" ? String(r.file_name) : <a href={`/api/documents/${r.id}`} download>{String(r.file_name)}</a>], ["קריאה", (r) => label(r.read_status)], ["נקלט", (r) => <>{dateTime(r.created_at)}<div className="muted">{r.uploaded_by_name ? `ידנית, ${r.uploaded_by_name}` : "אוטומטית"}</div></>],
+          ...(user.role === "platform_admin" ? [] : [["", (r) => (user.role === "owner" || r.kind !== "signed_consent") && (
+            <details className="remove"><summary>מחיקה</summary>
+              <p>הקובץ יימחק לצמיתות, ואי אפשר לשחזר אותו.</p>
+              <ActionForm action={remove.bind(null, id, String(r.id))} submit="למחוק את הקובץ" />
+            </details>
+          )] satisfies Column])]}>
+          {user.role !== "platform_admin" && <UploadDocument customerId={id} documentIds={full.documents.map((d) => String(d.id))} />}
+        </Section>
         <Section title="פניות" rows={full.communications} columns={[["ערוץ", (r) => label(r.channel)], ["כיוון", (r) => r.direction === "outbound" ? "אל הלקוח" : "מהלקוח"], ["תוכן", (r) => String(r.body)], ["מצב", (r) => label(r.status)], ["נוצר", (r) => dateTime(r.created_at)]]} />
       </>}
     </>
