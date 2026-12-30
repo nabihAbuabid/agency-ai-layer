@@ -33,7 +33,8 @@ const SECTIONS = {
   findings: `select f.id, f.kind, f.branch, f.reason, f.source, f.priority, f.decision, f.decision_reason, f.decided_at, u.full_name as decided_by_name, f.outcome
              from findings f left join users u on u.id = f.decided_by where f.customer_id = $1 order by f.priority, f.created_at`,
   communications: "select id, channel, direction, body, status, created_at from communications where customer_id = $1 order by created_at desc limit 50",
-  documents: "select id, kind, file_name, read_status, created_at from documents where customer_id = $1 order by created_at desc",
+  documents: `select d.id, d.kind, d.file_name, d.read_status, d.created_at, u.full_name as uploaded_by_name
+              from documents d left join users u on u.id = d.uploaded_by where d.customer_id = $1 order by d.created_at desc`,
 } as const;
 
 export type CaseRow = Record<string, string | number | Date | null>;
@@ -134,3 +135,35 @@ export const listFailures = (tx: Tx, customerId: string | undefined, from: Via) 
    from jobs j join customers c on c.id = j.customer_id
    where (j.status = 'failed' or (j.status = 'queued' and j.reason_code is not null)) and ($1::uuid is null or j.customer_id = $1)`,
   [customerId ?? null]);
+
+
+/** רושם מסמך חדש. הקובץ עצמו נשמר ב-src/documents, באותה עסקה. */
+export async function addDocument(tx: Tx, d: { customerId: string; kind: string; name: string; sha256: string }): Promise<{ id: string } | "no_case" | "duplicate"> {
+  const found = await tx.query("select agency_id from customers where id = $1 and app.can_view_case(id)", [d.customerId]);
+  if (!found.rows[0]) return "no_case";
+  const { rows } = await tx.query<{ id: string }>(
+    `insert into documents (agency_id, customer_id, kind, file_name, sha256) values ($1, $2, $3, $4, $5)
+     on conflict (agency_id, customer_id, sha256) do nothing returning id`,
+    [found.rows[0].agency_id, d.customerId, d.kind, d.name, d.sha256]);
+  return rows[0] ?? "duplicate";
+}
+
+/** פרטי מסמך לצורך הורדה. ההורדה נרשמת ביומן. */
+export async function openDocument(tx: Tx, id: string): Promise<{ file_name: string; sha256: string } | null> {
+  const { rows } = await tx.query<{ customer_id: string; file_name: string; sha256: string }>("select customer_id, file_name, sha256 from documents where id = $1", [id]);
+  if (!rows[0]) return null;
+  const { customer_id, ...file } = rows[0];
+  await audit(tx, { action: "download", entity: "documents", entityId: id, customerId: customer_id });
+  return file;
+}
+
+/** מוחק את הרישום. המחיקה נרשמת ביומן מהמסד. מסמך שפוליסה נקראה ממנו לא נמחק, כי הוא המקור שלה. */
+export async function deleteDocument(tx: Tx, d: { id: string; customerId: string }): Promise<"deleted" | "missing" | "in_use" | "owner_only"> {
+  const used = await tx.query("select from policies where source_document_id = $1 limit 1", [d.id]);
+  if (used.rowCount) return "in_use";
+  const { rowCount } = await tx.query("delete from documents where id = $1 and customer_id = $2", [d.id, d.customerId]);
+  if (rowCount) return "deleted";
+  // המסד חסם את המחיקה, אבל המסמך עדיין מוצג לעובד. צריך להסביר לו למה.
+  const blocked = await tx.query("select from documents where id = $1 and customer_id = $2 and kind = 'signed_consent' and app.role() in ('agent', 'referent')", [d.id, d.customerId]);
+  return blocked.rowCount ? "owner_only" : "missing";
+}

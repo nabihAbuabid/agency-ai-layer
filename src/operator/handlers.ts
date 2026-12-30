@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 import { audit, withWorker } from "@/db/context";
+import { getFile } from "@/documents/storage";
 import type { Job } from "@/queue/queue";
 import { JobError, type Handler } from "@/queue/runner";
 import type { ScreenAgent } from "./agent";
@@ -66,8 +66,8 @@ async function loadDocument(job: Job, id: string) {
   const { rows } = await withWorker({ agencyId: job.agency_id, jobId: job.id, actor: "model" }, (tx) =>
     tx.query("select file_name, sha256 from documents where id = $1 and customer_id = $2", [id, job.customer_id]));
   if (!rows[0]) throw new JobError("NO_DOCUMENT", "המסמך לא נמצא בתיק הלקוח", true);
-  const file = path.join(process.env.DOCUMENTS_DIR || ".data/documents", job.agency_id, id);
-  const buffer = await readFile(file).catch(() => { throw new JobError("NO_DOCUMENT", "קובץ המסמך לא נמצא באחסון", true); });
+  const buffer = await getFile(job.agency_id, id).catch(() => { throw new JobError("STORAGE_DOWN", "אחסון הקבצים לא זמין", false); });
+  if (!buffer) throw new JobError("NO_DOCUMENT", "קובץ המסמך לא נמצא באחסון", true);
   const sha256 = createHash("sha256").update(buffer).digest("hex");
   if (sha256 !== rows[0].sha256) throw new JobError("BAD_DOCUMENT", "קובץ המסמך השתנה מאז שנקלט", true);
   // חלק מהטביעה בשם הקובץ, כדי לזהות בתיק שבדיוק הקובץ הזה כבר הועלה.

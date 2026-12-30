@@ -18,7 +18,7 @@ export const LABELS: Record<string, string> = {
 export const label = (key: unknown) => LABELS[String(key)] ?? String(key ?? "");
 
 export const ACTIONS: Record<string, string> = {
-  view: "צפייה בתיק", view_list: "צפייה ברשימה", insert: "יצירה", update: "שינוי", delete: "מחיקה", send: "שליחה",
+  view: "צפייה בתיק", view_list: "צפייה ברשימה", insert: "יצירה", update: "שינוי", delete: "מחיקה", send: "שליחה", download: "הורדת קובץ",
   login: "כניסה", login_failed: "כניסה שנכשלה", logout: "יציאה", invite: "הזמנת עובד", sms_code: "שליחת קוד אימות",
   job_queued: "משימה נכנסה לתור", job_retry: "משימה נכשלה, ינוסה שוב", job_failed: "משימה עברה לכשלים", job_succeeded: "משימה הושלמה",
   job_retried_by_user: "ניסיון חוזר ביוזמת עובד", job_resolved_by_user: "כשל טופל ידנית",
@@ -26,7 +26,7 @@ export const ACTIONS: Record<string, string> = {
 
 /** שמות הטבלאות והשדות כפי שהם מוצגים בעמודת הפירוט של היומן. */
 const TERMS: Record<string, string> = {
-  customers: "פרטי קשר", customer_identity: "פרטי זיהוי", customer_assignments: "שיוך רפרנט", documents: "מסמך", consents: "הסכמה",
+  customers: "פרטי קשר", customer_identity: "פרטי זיהוי", customer_assignments: "שיוך רפרנט", documents: "מסמך", file_name: "שם קובץ", sha256: "טביעת קובץ", read_status: "מצב קריאה", uploaded_by: "מי העלה", consents: "הסכמה",
   policies: "פוליסה", findings: "ממצא", communications: "פנייה", access_grants: "גישת מנהל מערכת", users: "עובד", jobs: "משימה",
   chat_conversations: "שיחה בצ'אט", chat_messages: "הודעה בצ'אט", chat_actions: "פעולה מהצ'אט", chat: "דרך הצ'אט", customer_ids: "לקוחות", author: "כותב", body: "תוכן",
   conversation_id: "שיחה", message_id: "שאלה", kind: "סוג", payload: "פרטים", delete_after: "מועד מחיקה", asked_at: "מועד שאלה", seq: "מספר",
