@@ -125,6 +125,8 @@ a.button { padding: .5rem 1rem; border-radius: 6px; background: var(--accent); c
 .trap { position: absolute; inset-inline-start: -9999px; width: 1px; height: 1px; overflow: hidden; }
 .photo { position: relative; display: flex; justify-content: space-between; align-items: center; padding: 1rem 1.2rem; border: 2px dashed #aab3c0; border-radius: 10px; cursor: pointer; }
 .photo input { position: absolute; inset: 0; opacity: 0; height: 100%; cursor: pointer; }
+.photo-row { display: flex; align-items: center; gap: .6rem; margin-bottom: .8rem; }
+.photo-row .photo { flex: 1; min-width: 0; margin: 0; }
 .photo small { overflow-wrap: anywhere; }
 .photo b { font-size: 1.5rem; color: var(--accent); }
 .photo.has { border-style: solid; border-color: var(--accent); background: #eef5fc; }

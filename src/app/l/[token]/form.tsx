@@ -41,8 +41,8 @@ export function LeadForm({ token, link }: { token: string; link: OpenLink }) {
     setCreated(true);
   }
   async function upload() {
-    for (const [side, file] of Object.entries(files) as [IdSide, File][]) {
-      if (uploaded.includes(side)) continue;
+    for (const [side, file] of Object.entries(files) as [IdSide, File | undefined][]) {
+      if (!file || uploaded.includes(side)) continue;
       await send(`/api/leads/files?side=${side}`, { method: "POST", body: file, headers: { "Content-Type": "application/octet-stream", "X-File-Name": encodeURIComponent(file.name), "X-Lead-Key": sent.current.key } });
       setUploaded((u) => [...u, side]);
     }
@@ -74,8 +74,11 @@ export function LeadForm({ token, link }: { token: string; link: OpenLink }) {
     const ext = /\.([a-z0-9]+)$/i.exec(file.name)?.[1].toLowerCase() ?? "";
     if (!ID_FILES.includes(ext)) { input.value = ""; return setError("אפשר לצרף תמונה (jpg, png) או קובץ pdf."); }
     if (file.size > MAX_ID_BYTES) { input.value = ""; return setError(`הקובץ גדול מ-${MAX_ID_MB} מגה.`); }
+    // מאפשר לבחור שוב את אותו קובץ אחרי הסרה.
+    input.value = "";
     setError(""); setFiles((f) => ({ ...f, [side]: file }));
   }
+  const remove = (side: IdSide) => { setError(""); setFiles((f) => ({ ...f, [side]: undefined })); };
   const add = (relation: Member["relation"]) => setFamily((f) => [...f, { id: Math.max(0, ...f.map((m) => m.id)) + 1, relation, full_name: "", birth_date: "", id_number: "" }]);
   const edit = (id: number, over: Partial<Member>) => setFamily((f) => f.map((m) => (m.id === id ? { ...m, ...over } : m)));
 
@@ -110,11 +113,15 @@ export function LeadForm({ token, link }: { token: string; link: OpenLink }) {
       {step === "documents" && <>
         <p>כדאי להוציא את התעודה מהניילון, ולצלם באור טוב כך שכל הפרטים ברורים.</p>
         {(Object.keys(ID_SIDES) as IdSide[]).map((side) => (
-          <label key={side} className={files[side] ? "photo has" : "photo"}>
-            <input type="file" accept="image/jpeg,image/png,application/pdf" disabled={busy || uploaded.includes(side)} onChange={(e) => pick(side, e.currentTarget)} />
-            <span><strong>{ID_SIDES[side]}</strong><small>{files[side] ? files[side].name : "צילום או בחירת קובץ"}</small></span>
-            <b aria-hidden="true">{files[side] ? "✓" : "+"}</b>
-          </label>
+          <div key={side} className="photo-row">
+            <label className={files[side] ? "photo has" : "photo"}>
+              <input type="file" accept="image/jpeg,image/png,application/pdf" disabled={busy || uploaded.includes(side)} onChange={(e) => pick(side, e.currentTarget)} />
+              <span><strong>{ID_SIDES[side]}</strong><small>{files[side] ? files[side].name : "צילום או בחירת קובץ"}</small></span>
+              <b aria-hidden="true">{files[side] ? "✓" : "+"}</b>
+            </label>
+            {/* צילום שלא נשמר לא יעצור את הלקוח. צילום שכבר נשמר נמצא אצל הסוכנות, ולכן אין לו הסרה. */}
+            {files[side] && !uploaded.includes(side) && <button type="button" className="quiet" disabled={busy} aria-label={`הסרת ${ID_SIDES[side]}`} onClick={() => remove(side)}>הסרה</button>}
+          </div>
         ))}
       </>}
 
