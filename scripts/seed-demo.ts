@@ -36,8 +36,18 @@ async function main() {
       await db.query(`insert into jobs (agency_id, customer_id, kind, payload, idempotency_key, status, attempts, reason_code, reason, finished_at)
         values ($1, $2, 'surense.update_field', '{"field":"phone","value":"050-0000001"}', 'demo', 'failed', 1, 'UNKNOWN_SCREEN', 'הופיע מסך לא מוכר', now())`, [agency, c]);
     }
+    // רשימת עבודה: סוכנת פנסיוני, וממצאים שאושרו. ההקצאה והעדיפות נקבעות במסד.
+    const pension = (await db.query(
+      `insert into users (agency_id, email, full_name, role, status, password_hash, phone)
+       values ($1, 'agent2@demo.example', 'נועה פנסיוני', 'agent', 'active', $2, $3) returning id`, [agency, hash, PHONE])).rows[0].id;
+    await db.query("insert into branch_settings (agency_id, branch, agent_id, priority_missing) values ($1, 'pension', $2, 1)", [agency, pension]);
+    for (const [name, kind, branch, reason] of [["דוגמה מומצא", "missing", "pension", "אין כיסוי לאובדן כושר עבודה"], ["דוגמה מומצא", "price", "car", "הפרמיה גבוהה מהרגיל"], ["פלונית אלמונית", "missing", "home", "אין ביטוח מבנה"]]) {
+      const f = (await db.query(`insert into findings (agency_id, customer_id, kind, branch, reason, source)
+        select agency_id, id, $3, $4, $5, 'נתון מומצא' from customers where agency_id = $1 and full_name = $2 returning id`, [agency, name, kind, branch, reason])).rows[0].id;
+      await db.query("update findings set decision = 'approved', decided_by = $2, decided_at = now() where id = $1", [f, users.owner]);
+    }
     await db.query("commit");
-    console.log(`Demo users: owner@ agent@ referent@ billing@ platform-admin@demo.example\nPassword: ${password}\nPhone (all users): ${PHONE}. With "npm run dev" and no RESEND_API_KEY, codes are printed in its terminal`);
+    console.log(`Demo users: owner@ agent@ agent2@ referent@ billing@ platform-admin@demo.example\nPassword: ${password}\nPhone (all users): ${PHONE}. With "npm run dev" and no RESEND_API_KEY, codes are printed in its terminal`);
   } finally {
     await db.end();
   }
