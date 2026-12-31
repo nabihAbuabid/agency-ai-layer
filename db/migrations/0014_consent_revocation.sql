@@ -25,7 +25,7 @@ return case
   when p_kind = 'surense.read_case' then array['maslaka', 'policies', 'har_habituach']
   when p_kind = 'surense.upload_document' then coalesce((
     select case d.kind when 'maslaka' then array['maslaka'] when 'policy' then array['policies'] when 'har_habituach' then array['har_habituach'] end
-    from public.documents d where d.id::text = p_payload ->> 'documentId' and d.customer_id = p_customer), '{}')
+    from public.documents d where d.id::text = lower(p_payload ->> 'documentId') and d.customer_id = p_customer), '{}')
   when p_kind in ('surense.update_field', 'surense.signature_link', 'surense.finding_status') then '{}'::text[]
 end;
 

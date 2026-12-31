@@ -56,6 +56,8 @@ describe("ביטול הרשאה", () => {
       [a.id, customer, kind, randomUUID().replaceAll("-", "").repeat(2)])).rows[0].id;
     const upload = async (kind: string) => (await add("surense.upload_document", { documentId: await doc(kind) })).id;
     const read = (await add("surense.read_case", {}, "read")).id, mine = await upload("maslaka"), link = (await add("surense.signature_link", { consent: "maslaka" })).id;
+    // מזהה באותיות גדולות הוא אותו מסמך, ולכן גם הוא נחסם.
+    const upper = { documentId: (await doc("maslaka")).toUpperCase() }, shouted = (await add("surense.upload_document", upper)).id;
     const stays = [await upload("policy"), await upload("id_card"), (await add("surense.signature_link", { consent: "policies" })).id,
       (await add("surense.update_field", { field: "phone", value: "050-0000001" })).id, (await add("surense.read_case", {}, "other", a.customers[1])).id];
     // משימה שנכשלה זמנית ומחכה לניסיון נוסף היא עדיין בתור.
@@ -63,9 +65,10 @@ describe("ביטול הרשאה", () => {
     await owner.query("update jobs set reason_code = 'SURENSE_DOWN', reason = 'x', run_at = now() + interval '1 hour' where id = $1", [retry]);
 
     await revoke(a.users.agent, "maslaka");
-    expect(await Promise.all([read, mine, link, retry].map(status))).toEqual(Array(4).fill("cancelled"));
+    expect(await Promise.all([read, mine, link, retry, shouted].map(status))).toEqual(Array(5).fill("cancelled"));
     expect(await Promise.all(stays.map(status))).toEqual(Array(5).fill("queued"));
-    expect((await state("maslaka")).stopped).toBe(4);
+    expect((await state("maslaka")).stopped).toBe(5);
+    expect(await blocked("surense.upload_document", upper)).toBe(true);
     // אחרי חתימה חדשה אותה פעולה נכנסת שוב לתור.
     await sign("maslaka");
     expect((await add("surense.read_case", {}, "read")).created).toBe(true);
