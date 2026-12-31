@@ -42,6 +42,13 @@ summary { color: var(--accent); cursor: pointer; }
   table:has(.decision, .remove, .copy) td { border-bottom: 0; padding: .2rem 0; }
   table:has(.decision, .remove, .copy) tr { border-bottom: 1px solid var(--line); padding: .6rem 0; }
 }
+/* רשימת עבודה */
+.views { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .6rem; }
+.views a { padding: .35rem .8rem; border: 1px solid var(--line); border-radius: 999px; background: var(--card); text-decoration: none; }
+.views a[aria-current] { border-color: var(--accent); background: #e6f0fb; font-weight: 600; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.priority, .mobile-label { display: none; }
+@media (max-width: 640px) { .priority, .mobile-label { display: inline; } }
 /* צ'אט */
 .chat { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 1rem; align-items: start; }
 .chat > aside ul { list-style: none; margin: .6rem 0 0; padding: 0; }
