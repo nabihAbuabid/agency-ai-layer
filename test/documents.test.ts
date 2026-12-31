@@ -162,13 +162,16 @@ describe("מחיקת מסמך", () => {
 });
 
 describe("אחסון בדלי", () => {
-  let files: Map<string, Buffer>, requests: Request[], status: number;
+  let files: Map<string, Buffer>, requests: Request[], status: number, busy: number;
   beforeEach(() => {
-    files = new Map(); requests = []; status = 200;
+    files = new Map(); requests = []; status = 200; busy = 0;
     for (const [k, v] of Object.entries({ BUCKET: "docs", ENDPOINT: "https://storage.example", ACCESS_KEY_ID: "key", SECRET_ACCESS_KEY: "secret-value" })) vi.stubEnv(`FILES_${k}`, v);
     vi.stubGlobal("fetch", async (input: Request | string, init?: RequestInit) => {
       const req = new Request(input, init);
       requests.push(req);
+      // כמו הדלי האמיתי: Next.js שולח תוכן של אובייקט Request בלי אורך, והדלי דוחה אותו.
+      if (input instanceof Request && input.body) return new Response(null, { status: 411 });
+      if (busy-- > 0) return new Response(null, { status: 503 });
       if (status !== 200) return new Response(null, { status });
       if (req.method === "PUT") files.set(req.url, Buffer.from(await req.arrayBuffer()));
       if (req.method === "DELETE") files.delete(req.url);
@@ -184,6 +187,16 @@ describe("אחסון בדלי", () => {
     expect(JSON.stringify([...requests[0].headers])).not.toContain("secret-value");
     expect((await downloadDocument(a.users.agent, id)).content).toEqual(XLSX);
     expect(await readdir(dir)).toEqual([]);
+  });
+
+  test("עומס זמני באחסון מנוסה שוב, ותקלה שנמשכת נעצרת אחרי שלושה ניסיונות", async () => {
+    busy = 2;
+    const id = await upload(a.users.agent);
+    expect(requests).toHaveLength(3);
+    expect((await downloadDocument(a.users.agent, id)).content).toEqual(XLSX);
+    requests = []; busy = 3;
+    await expect(downloadDocument(a.users.agent, id)).rejects.toThrow("status 503");
+    expect(requests).toHaveLength(3);
   });
 
   test("כשהאחסון דוחה את הקובץ לא נשאר רישום בתיק", async () => {
