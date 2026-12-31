@@ -90,6 +90,11 @@ export function surenseHandlers(station: Station): Record<SurenseJobKind, Handle
     const { rows } = await inAgency((tx) => tx.query("select id_number from customer_identity where customer_id = $1", [customerId]));
     await log("started");
     try {
+      // ברגע הביצוע ולא רק בכניסה לתור, כי הלקוח יכול לבטל ביניהם.
+      const { blocked } = (await inAgency((tx) => tx.query<{ blocked: boolean | null }>(
+        "select app.job_blocked($1, $2, $3) as blocked", [kind, customerId, JSON.stringify(job.payload)]))).rows[0];
+      if (blocked === null) throw new JobError("CONSENT_UNKNOWN", "עוד לא הוגדר על איזו הרשאה המשימה הזו נשענת", true);
+      if (blocked) throw new JobError("CONSENT_REVOKED", "הלקוח ביטל את ההרשאה. כדי להמשיך צריך חתימה חדשה שלו", true);
       const { result, details } = await perform(kind, job, new Surense(station.computer, station.agent, rows[0]?.id_number ?? "", signal));
       await log("finished", details);
       return result;

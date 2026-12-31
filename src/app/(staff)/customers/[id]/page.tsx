@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { isUuid, requireUser } from "@/auth/session";
-import { decideFinding, getCase, type CaseRow } from "@/cases/repository";
+import { decideFinding, getCase, REVOCABLE, revokeConsent, type CaseRow } from "@/cases/repository";
 import { withUser } from "@/db/context";
 import { DocumentError, removeDocument } from "@/documents/documents";
 import { ActionForm, type FormState } from "../../../form";
@@ -55,6 +55,48 @@ async function remove(customerId: string, id: string): Promise<FormState> {
   }
   revalidatePath(`/customers/${customerId}`);
   return {};
+}
+
+async function revoke(customerId: string, kind: string): Promise<FormState> {
+  "use server";
+  const { ctx } = await requireUser("owner", "agent", "referent");
+  const parsed = z.enum(REVOCABLE).safeParse(kind);
+  if (!isUuid(customerId) || !parsed.success) return { error: "הבקשה לא תקינה. כדאי לרענן את הדף." };
+  if (!await withUser(ctx, (tx) => revokeConsent(tx, customerId, parsed.data))) return { error: "התיק לא נמצא." };
+  revalidatePath(`/customers/${customerId}`);
+  return {};
+}
+
+const CONSENT_NAMES: Record<string, string> = { har_habituach: "להביא מידע מהר הביטוח", maslaka: "להביא מידע מהמסלקה", policies: "להביא פוליסות מחברות הביטוח", marketing: "לשלוח ללקוח הודעות" };
+
+/** מה מותר לנו כרגע, ומי ביטל ומתי. */
+function ConsentState({ row }: { row: CaseRow }) {
+  const messages = row.kind === "marketing";
+  if (row.state === "revoked") return (
+    <>
+      <strong className="stopped">{messages ? "אסור, הלקוח ביקש הסרה" : "אסור, הלקוח ביטל"}</strong>
+      <div className="muted">{dateTime(row.revoked_at)}{row.revoked_by_name ? `, רשם: ${row.revoked_by_name}` : ""}</div>
+      {Number(row.stopped) > 0 && <div className="muted">{row.stopped === 1 ? "פעולה אחת שחיכתה בתור בוטלה" : `${row.stopped} פעולות שחיכו בתור בוטלו`}</div>}
+      {!messages && <div>התיק לא ייקרא משורנס עד שהלקוח יחתום שוב. צריך לבטל גם בשורנס עצמה.</div>}
+    </>
+  );
+  if (row.state === "signed") return <>{messages ? "הלקוח אישר" : "הלקוח חתם"} ב-{date(row.signed_at)}{row.valid_until ? `, בתוקף עד ${date(row.valid_until)}` : ""}</>;
+  if (row.state === "expired") return <>פג תוקף ב-{date(row.valid_until)}</>;
+  if (row.state === "pending") return <>{messages ? "ממתין לאישור הלקוח" : "ממתין לחתימת הלקוח"}</>;
+  return <span className="muted">{messages ? "הלקוח לא ביקש הסרה" : "עוד לא נרשמה חתימה"}</span>;
+}
+
+function RevokeConsent({ row, customerId }: { row: CaseRow; customerId: string }) {
+  if (row.state === "revoked") return null;
+  const messages = row.kind === "marketing";
+  return (
+    <details className="remove"><summary>{messages ? "הלקוח לא רוצה הודעות" : "הלקוח ביקש לבטל"}</summary>
+      {messages
+        ? <p>המערכת תפסיק מיד לשלוח ללקוח הודעות, גם תזכורות. עדיין אפשר להתקשר אליו. אי אפשר להחזיר את זה מהמסך הזה.</p>
+        : <p>המערכת תפסיק מיד להביא מידע חדש על הלקוח, ופעולות שמחכות בתור יבוטלו. כדי לחזור לזה הלקוח יצטרך לחתום שוב.</p>}
+      <ActionForm action={revoke.bind(null, customerId, String(row.kind))} submit={messages ? "להפסיק את ההודעות" : "לבטל את ההרשאה"} />
+    </details>
+  );
 }
 
 /** ההחלטה הנוכחית, ולמי שרשאי להחליט גם הטופס. */
@@ -142,7 +184,12 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
       {full && <>
         <Section title="ממצאים" rows={full.findings} columns={[["סוג", (r) => label(r.kind)], ["תחום", (r) => label(r.branch)], ["נימוק", (r) => String(r.reason)], ["מקור", (r) => String(r.source)], ["החלטה", (r) => <FindingDecision row={r} customerId={id} canDecide={user.role === "owner" || user.role === "agent"} />]]} />
         <Section title="פוליסות" rows={full.policies} columns={[["חברה", (r) => String(r.insurer)], ["תחום", (r) => label(r.branch)], ["מספר", (r) => <span className="ltr">{String(r.policy_number ?? "חסר")}</span>], ["פרמיה חודשית", (r) => r.premium_monthly ? `${r.premium_monthly} ₪` : "לא ידוע"], ["מקור", (r) => label(r.source)], ["נשלף", (r) => dateTime(r.fetched_at)]]} />
-        <Section title="הסכמות" rows={full.consents} columns={[["סוג", (r) => label(r.kind)], ["היקף", (r) => String(r.scope)], ["מצב", (r) => label(r.status)], ["נחתם", (r) => date(r.signed_at)], ["בתוקף עד", (r) => date(r.valid_until)]]} />
+        <Section title="מה הלקוח מרשה לנו" rows={full.consent_states} columns={[["נושא", (r) => <strong>{CONSENT_NAMES[String(r.kind)]}</strong>], ["מצב", (r) => <ConsentState row={r} />],
+          ...(user.role === "platform_admin" ? [] : [["", (r) => <RevokeConsent row={r} customerId={id} />] satisfies Column])]} />
+        {full.consents.length > 0 && <details className="card"><summary>כל ההסכמות שנרשמו ({full.consents.length})</summary>
+          <table><thead><tr>{["סוג", "היקף", "מצב", "נחתם", "בתוקף עד", "בוטל"].map((t) => <th key={t}>{t}</th>)}</tr></thead>
+            <tbody>{full.consents.map((r) => <tr key={String(r.id)}><td>{label(r.kind)}</td><td>{String(r.scope)}</td><td>{label(r.status)}</td><td>{date(r.signed_at)}</td><td>{date(r.valid_until)}</td><td>{date(r.revoked_at)}</td></tr>)}</tbody></table>
+        </details>}
         <Section title="מסמכים" rows={full.documents} columns={[["סוג", (r) => label(r.kind)], ["קובץ", (r) => user.role === "platform_admin" ? String(r.file_name) : <a href={`/api/documents/${r.id}`} download>{String(r.file_name)}</a>], ["קריאה", (r) => label(r.read_status)], ["נקלט", (r) => <>{dateTime(r.created_at)}<div className="muted">{r.uploaded_by_name ? `ידנית, ${r.uploaded_by_name}` : "אוטומטית"}</div></>],
           ...(user.role === "platform_admin" ? [] : [["", (r) => (user.role === "owner" || r.kind !== "signed_consent") && (
             <details className="remove"><summary>מחיקה</summary>

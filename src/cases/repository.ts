@@ -27,7 +27,19 @@ export async function listCustomers(tx: Tx, search = ""): Promise<CustomerRow[]>
 }
 
 const SECTIONS = {
-  consents: "select id, kind, scope, status, signed_at, valid_until from consents where customer_id = $1 order by created_at desc",
+  consents: `select s.id, s.kind, s.scope, s.status, s.signed_at, s.valid_until, s.revoked_at, u.full_name as revoked_by_name
+             from consents s left join users u on u.id = s.revoked_by where s.customer_id = $1 order by s.created_at desc`,
+  /** המצב הנוכחי של כל סוג, גם אם עוד לא נרשמה לו הסכמה. */
+  consent_states: `select k.kind as id, k.kind, l.signed_at, l.valid_until, l.revoked_at, l.revoked_by_name,
+                          case when l.status = 'signed' and l.valid_until < (now() at time zone 'Asia/Jerusalem')::date then 'expired' else coalesce(l.status, 'none') end as state,
+                          (select count(*)::int from jobs j where j.customer_id = $1 and j.reason_code = 'CONSENT_REVOKED' and j.status = 'cancelled' and j.finished_at = l.revoked_at) as stopped
+                   from unnest(array['har_habituach', 'maslaka', 'policies', 'marketing']) with ordinality k(kind, ord)
+                   left join lateral (
+                     select s.status, s.signed_at, s.valid_until, s.revoked_at, u.full_name as revoked_by_name
+                     from consents s left join users u on u.id = s.revoked_by
+                     where s.customer_id = $1 and s.kind = k.kind
+                     order by (s.status = 'revoked' and app.consent_revoked($1, k.kind)) desc, coalesce(s.revoked_at, s.signed_at, s.created_at) desc limit 1) l on true
+                   order by k.ord`,
   policies: `select id, insurer, branch, policy_number, coverages::text as coverages, premium_monthly, starts_on, ends_on, source, fetched_at
              from policies where customer_id = $1 order by branch, insurer`,
   findings: `select f.id, f.kind, f.branch, f.reason, f.source, f.priority, f.decision, f.decision_reason, f.decided_at, u.full_name as decided_by_name, f.outcome,
@@ -72,6 +84,22 @@ export async function getCase(tx: Tx, customerId: string, from?: Via): Promise<C
   return { customer, full };
 }
 
+export const REVOCABLE = ["har_habituach", "maslaka", "policies", "marketing"] as const;
+
+/**
+ * רושם שהלקוח ביטל הרשאה או ביקש לא לקבל הודעות. מי ביטל ומתי, וגם עצירת מה שמחכה בתור, נקבעים במסד.
+ * כשעוד לא נרשמה הסכמה נוצרת שורת ביטול, כדי שהבקשה תיחסם גם אז. false: התיק לא נמצא או שאין אליו גישה.
+ */
+export async function revokeConsent(tx: Tx, customerId: string, kind: (typeof REVOCABLE)[number]): Promise<boolean> {
+  // הנעילה מונעת רישום כפול כששני עובדים מבטלים יחד.
+  const found = await tx.query("select agency_id from customers where id = $1 and app.can_view_case(id) for update", [customerId]);
+  if (!found.rows[0]) return false;
+  await tx.query("update consents set status = 'revoked' where customer_id = $1 and kind = $2 and status <> 'revoked'", [customerId, kind]);
+  await tx.query(`insert into consents (agency_id, customer_id, kind, scope, wording_version, status)
+    select $1, $2, $3, 'ביטול לבקשת הלקוח', 'none', 'revoked' where not app.consent_revoked($2, $3)`, [found.rows[0].agency_id, customerId, kind]);
+  return true;
+}
+
 export type Decision = "approved" | "rejected";
 
 /**
@@ -105,7 +133,7 @@ export const searchCustomers = (tx: Tx, name: string, from: Via) => list<Found &
    where app.can_view_case(c.id) and ($1 = '' or strpos(lower(c.full_name), lower($1)) > 0)`, [name.trim()]);
 
 const validConsent = (kind: string) => `not exists (select from consents s where s.customer_id = c.id and s.kind = '${kind}' and s.status = 'signed'
-  and (s.valid_until is null or s.valid_until >= (now() at time zone 'Asia/Jerusalem')::date))`;
+  and (s.valid_until is null or s.valid_until >= (now() at time zone 'Asia/Jerusalem')::date) and not app.consent_revoked(c.id, s.kind))`;
 /** מה יכול להיות חסר בתיק. הרשאה חסרה היא גם הרשאה שלא נחתמה, בוטלה או פגה. */
 const MISSING = {
   phone: "c.phone is null", id_number: "i.id_number is null", id_issue_date: "i.id_issue_date is null", birth_date: "i.birth_date is null",

@@ -174,6 +174,19 @@ describe("מפעיל שורנס דרך התור", () => {
     expect(await job(bad)).toMatchObject({ status: "failed", reason_code: "BAD_DOCUMENT" });
   });
 
+  test("הלקוח ביטל אחרי שהמשימה נכנסה לתור: נעצרת לפני שנפתח מסך, ועם סיבה", async () => {
+    await withWorker({ agencyId: agency.id, actor: "system" }, (tx) => tx.query(
+      "insert into consents (agency_id, customer_id, kind, scope, wording_version, status) values ($1, $2, 'maslaka', 'x', 'v1', 'revoked')", [agency.id, agency.customers[0]]));
+    const read = await add("surense.read_case", {});
+    await run();
+    expect(await job(read)).toMatchObject({ status: "failed", attempts: 1, reason_code: "CONSENT_REVOKED" });
+    expect(computer.page.url()).toBe("about:blank");
+    // עדכון פרט לא מביא מידע חדש על הלקוח, ולכן ממשיך.
+    const update = await add("surense.update_field", phone);
+    await run();
+    expect((await job(update)).status).toBe("succeeded");
+  });
+
   test("משימה שלא ברשימה הסגורה לא מגיעה למסך", async () => {
     for (const [kind, payload] of [["surense.update_field", { field: "name", value: "x" }], ["surense.delete_customer", {}]] as const) {
       const id = await add(kind, payload);
