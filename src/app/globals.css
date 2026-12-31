@@ -111,6 +111,16 @@ a.button { padding: .5rem 1rem; border-radius: 6px; background: var(--accent); c
 .switch input::after { content: ""; position: absolute; inset-block-start: 3px; inset-inline-start: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; }
 .switch input:checked { background: var(--accent); }
 .switch input:checked::after { inset-inline-start: 23px; }
+/* הדף שבו הלקוח מבטל בעצמו */
+.choice { display: flex; gap: .8rem; align-items: start; padding: 1rem; margin: 0 0 .8rem; border: 1px solid #c3cad4; border-radius: 12px; font-weight: 400; cursor: pointer; }
+.choice input { width: 24px; height: 24px; flex: none; margin: 0; accent-color: var(--accent); }
+.choice:has(:checked) { border-color: var(--accent); background: #e6f0fb; box-shadow: 0 0 0 1px var(--accent); }
+.optout h2 { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.optout form > button { width: 100%; padding: .8rem; font-size: 1.1rem; font-weight: 600; }
+.check { display: grid; place-items: center; width: 56px; height: 56px; margin: 0 auto .8rem; border-radius: 50%; background: #2e7d4f; color: #fff; font-size: 1.8rem; }
+.attention { border-color: var(--warn); }
+.attention p { margin-top: 0; }
+.self { margin-bottom: 1rem; }
 /* הטופס הציבורי */
 .lead { max-width: 520px; padding-top: 1.5rem; }
 .lead .card { padding: 1.4rem; border-radius: 14px; overflow: visible; }

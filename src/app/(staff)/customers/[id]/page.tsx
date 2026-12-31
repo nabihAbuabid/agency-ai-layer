@@ -3,11 +3,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { isUuid, requireUser } from "@/auth/session";
+import { optOutToken } from "@/cases/opt-out";
 import { decideFinding, getCase, REVOCABLE, revokeConsent, type CaseRow } from "@/cases/repository";
 import { withUser } from "@/db/context";
+import { env } from "@/env";
 import { DocumentError, removeDocument } from "@/documents/documents";
 import { ActionForm, type FormState } from "../../../form";
 import { date, dateTime, label, PAYMENT } from "../../../labels";
+import { CopyLink } from "../../links/copy";
 import { UploadDocument } from "./upload";
 
 type Column = [title: string, show: (r: CaseRow) => React.ReactNode];
@@ -75,9 +78,9 @@ function ConsentState({ row }: { row: CaseRow }) {
   if (row.state === "revoked") return (
     <>
       <strong className="stopped">{messages ? "אסור, הלקוח ביקש הסרה" : "אסור, הלקוח ביטל"}</strong>
-      <div className="muted">{dateTime(row.revoked_at)}{row.revoked_by_name ? `, רשם: ${row.revoked_by_name}` : ""}</div>
+      <div className="muted">{dateTime(row.revoked_at)}{row.by_link ? ", בוטל מהקישור האישי של הלקוח" : row.revoked_by_name ? `, רשם: ${row.revoked_by_name}` : ""}</div>
       {Number(row.stopped) > 0 && <div className="muted">{row.stopped === 1 ? "פעולה אחת שחיכתה בתור בוטלה" : `${row.stopped} פעולות שחיכו בתור בוטלו`}</div>}
-      {!messages && <div>התיק לא ייקרא משורנס עד שהלקוח יחתום שוב. צריך לבטל גם בשורנס עצמה.</div>}
+      {!messages && <div>התיק לא ייקרא משורנס עד שהלקוח יחתום שוב. {row.surense_done_at ? `בוטל גם בשורנס, סימן: ${row.surense_done_name}.` : "צריך לבטל גם בשורנס עצמה."}</div>}
     </>
   );
   if (row.state === "signed") return <>{messages ? "הלקוח אישר" : "הלקוח חתם"} ב-{date(row.signed_at)}{row.valid_until ? `, בתוקף עד ${date(row.valid_until)}` : ""}</>;
@@ -127,8 +130,9 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
   const { user, ctx } = await requireUser();
   const { id } = await params;
   if (!isUuid(id)) notFound();
-  const { found, staff, assigned } = await withUser(ctx, async (tx) => ({
+  const { found, staff, assigned, token } = await withUser(ctx, async (tx) => ({
     found: await getCase(tx, id),
+    token: user.role === "platform_admin" || user.role === "billing" ? null : await optOutToken(tx, id),
     staff: user.role !== "owner" ? [] : (await tx.query<{ id: string; full_name: string; role: string }>(
       "select id, full_name, role from users where role in ('agent', 'referent') and status <> 'disabled' order by full_name")).rows,
     assigned: user.role !== "owner" ? [] : (await tx.query<{ user_id: string }>("select user_id from customer_assignments where customer_id = $1", [id])).rows.map((r) => r.user_id),
@@ -185,7 +189,12 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
         <Section title="ממצאים" rows={full.findings} columns={[["סוג", (r) => label(r.kind)], ["תחום", (r) => label(r.branch)], ["נימוק", (r) => String(r.reason)], ["מקור", (r) => String(r.source)], ["החלטה", (r) => <FindingDecision row={r} customerId={id} canDecide={user.role === "owner" || user.role === "agent"} />]]} />
         <Section title="פוליסות" rows={full.policies} columns={[["חברה", (r) => String(r.insurer)], ["תחום", (r) => label(r.branch)], ["מספר", (r) => <span className="ltr">{String(r.policy_number ?? "חסר")}</span>], ["פרמיה חודשית", (r) => r.premium_monthly ? `${r.premium_monthly} ₪` : "לא ידוע"], ["מקור", (r) => label(r.source)], ["נשלף", (r) => dateTime(r.fetched_at)]]} />
         <Section title="מה הלקוח מרשה לנו" rows={full.consent_states} columns={[["נושא", (r) => <strong>{CONSENT_NAMES[String(r.kind)]}</strong>], ["מצב", (r) => <ConsentState row={r} />],
-          ...(user.role === "platform_admin" ? [] : [["", (r) => <RevokeConsent row={r} customerId={id} />] satisfies Column])]} />
+          ...(user.role === "platform_admin" ? [] : [["", (r) => <RevokeConsent row={r} customerId={id} />] satisfies Column])]}>
+          {token && <details className="self"><summary>קישור ללקוח, לביטול בעצמו</summary>
+            <p>בקישור הזה הלקוח יכול להפסיק הודעות או לבטל הרשאות, בלי סיסמה. המערכת לא שולחת אותו לבד, וצריך להעתיק ולשלוח ללקוח. הוא אישי, ולכן לא שולחים אותו לאף אדם אחר.</p>
+            <CopyLink url={new URL(`/u/${token}`, env("APP_URL")).toString()} name="לביטול" />
+          </details>}
+        </Section>
         {full.consents.length > 0 && <details className="card"><summary>כל ההסכמות שנרשמו ({full.consents.length})</summary>
           <table><thead><tr>{["סוג", "היקף", "מצב", "נחתם", "בתוקף עד", "בוטל"].map((t) => <th key={t}>{t}</th>)}</tr></thead>
             <tbody>{full.consents.map((r) => <tr key={String(r.id)}><td>{label(r.kind)}</td><td>{String(r.scope)}</td><td>{label(r.status)}</td><td>{date(r.signed_at)}</td><td>{date(r.valid_until)}</td><td>{date(r.revoked_at)}</td></tr>)}</tbody></table>

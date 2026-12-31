@@ -42,7 +42,8 @@ const TERMS: Record<string, string> = {
   audit_log: "יומן פעולות", surense: "שורנס", full_name: "שם", phone: "טלפון", email: "מייל", preferred_channel: "ערוץ מועדף",
   payment_status: "מצב תשלום", agent_id: "סוכן מטפל", user_id: "עובד", id_number: "תעודת זהות", id_issue_date: "תאריך הנפקה", birth_date: "תאריך לידה",
   role: "תפקיד", status: "מצב", reason: "סיבה", decision: "החלטה", decision_reason: "נימוק", decided_by: "מי החליט", decided_at: "מועד החלטה", finding_id: "ממצא", outcome: "תוצאה", expires_at: "תוקף",
-  scope: "היקף", wording_version: "נוסח", signed_at: "מועד חתימה", valid_until: "תוקף", revoked_at: "מועד ביטול", revoked_by: "מי רשם את הביטול",
+  scope: "היקף", wording_version: "נוסח", signed_at: "מועד חתימה", valid_until: "תוקף", revoked_at: "מועד ביטול", revoked_by: "מי רשם את הביטול", revoked_by_link: "בוטל מהקישור האישי",
+  surense_done_at: "מועד הביטול בשורנס", surense_done_by: "מי ביטל בשורנס", optout_links: "קישור אישי לביטול",
   started: "התחילה", finished: "הסתיימה", stopped: "נעצרה",
 };
 export const term = (key: string) => TERMS[key] ?? key;

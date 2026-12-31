@@ -27,16 +27,19 @@ export async function listCustomers(tx: Tx, search = ""): Promise<CustomerRow[]>
 }
 
 const SECTIONS = {
-  consents: `select s.id, s.kind, s.scope, s.status, s.signed_at, s.valid_until, s.revoked_at, u.full_name as revoked_by_name
+  consents: `select s.id, s.kind, s.scope, s.status, s.signed_at, s.valid_until, s.revoked_at, u.full_name as revoked_by_name, s.revoked_by_link::int as by_link
              from consents s left join users u on u.id = s.revoked_by where s.customer_id = $1 order by s.created_at desc`,
   /** המצב הנוכחי של כל סוג, גם אם עוד לא נרשמה לו הסכמה. */
-  consent_states: `select k.kind as id, k.kind, l.signed_at, l.valid_until, l.revoked_at, l.revoked_by_name,
+  consent_states: `select k.kind as id, k.kind, l.signed_at, l.valid_until, l.revoked_at, l.revoked_by_name, l.by_link, l.surense_done_at, l.surense_done_name,
                           case when l.status = 'signed' and l.valid_until < (now() at time zone 'Asia/Jerusalem')::date then 'expired' else coalesce(l.status, 'none') end as state,
-                          (select count(*)::int from jobs j where j.customer_id = $1 and j.reason_code = 'CONSENT_REVOKED' and j.status = 'cancelled' and j.finished_at = l.revoked_at) as stopped
+                          -- כשכמה הרשאות בוטלו יחד, המשימות נספרות פעם אחת, בשורה הראשונה.
+                          case when k.ord = min(k.ord) over (partition by l.revoked_at) then (select count(*)::int from jobs j
+                            where j.customer_id = $1 and j.reason_code = 'CONSENT_REVOKED' and j.status = 'cancelled' and j.finished_at = l.revoked_at) else 0 end as stopped
                    from unnest(array['har_habituach', 'maslaka', 'policies', 'marketing']) with ordinality k(kind, ord)
                    left join lateral (
-                     select s.status, s.signed_at, s.valid_until, s.revoked_at, u.full_name as revoked_by_name
-                     from consents s left join users u on u.id = s.revoked_by
+                     select s.status, s.signed_at, s.valid_until, s.revoked_at, s.revoked_by_link::int as by_link, s.surense_done_at,
+                            u.full_name as revoked_by_name, d.full_name as surense_done_name
+                     from consents s left join users u on u.id = s.revoked_by left join users d on d.id = s.surense_done_by
                      where s.customer_id = $1 and s.kind = k.kind
                      order by (s.status = 'revoked' and app.consent_revoked($1, k.kind)) desc, coalesce(s.revoked_at, s.signed_at, s.created_at) desc limit 1) l on true
                    order by k.ord`,

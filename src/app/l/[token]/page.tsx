@@ -4,7 +4,7 @@ import { LeadForm } from "./form";
 
 export const metadata: Metadata = { title: "השארת פרטים", robots: { index: false, follow: false } };
 
-/** הדף היחיד באתר שפתוח לכולם בלי כניסה, חוץ מהכניסה עצמה ומההצטרפות. */
+/** פתוח לכולם בלי כניסה, כמו דף הביטול של הלקוח (/u), הכניסה וההצטרפות. */
 export default async function PublicLeadPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const link = await openLink(token);
