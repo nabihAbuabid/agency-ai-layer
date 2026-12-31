@@ -35,12 +35,12 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 1rem 0; }
 .decision p { margin: .3rem 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .decision label { margin: .5rem 0; }
 summary { color: var(--accent); cursor: pointer; }
-/* בנייד כל ממצא וכל מסמך מוצגים כרשימה, כדי שהכפתורים לא יהיו מחוץ למסך. */
+/* בנייד כל ממצא, מסמך וקישור מוצגים כרשימה, כדי שהכפתורים לא יהיו מחוץ למסך. */
 @media (max-width: 640px) {
-  table:has(.decision, .remove) thead { display: none; }
-  table:has(.decision, .remove) :is(tbody, tr, td) { display: block; }
-  table:has(.decision, .remove) td { border-bottom: 0; padding: .2rem 0; }
-  table:has(.decision, .remove) tr { border-bottom: 1px solid var(--line); padding: .6rem 0; }
+  table:has(.decision, .remove, .copy) thead { display: none; }
+  table:has(.decision, .remove, .copy) :is(tbody, tr, td) { display: block; }
+  table:has(.decision, .remove, .copy) td { border-bottom: 0; padding: .2rem 0; }
+  table:has(.decision, .remove, .copy) tr { border-bottom: 1px solid var(--line); padding: .6rem 0; }
 }
 /* צ'אט */
 .chat { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 1rem; align-items: start; }
@@ -67,3 +67,17 @@ summary { color: var(--accent); cursor: pointer; }
 .drop p { margin: .4rem 0; }
 .upload > p { margin: .8rem 0 0; }
 .remove p { margin: .4rem 0; }
+/* קישורים קבועים */
+.title { align-items: center; justify-content: space-between; margin-bottom: 1rem; }
+.title h1 { margin: 0; }
+a.button { padding: .5rem 1rem; border-radius: 6px; background: var(--accent); color: #fff; text-decoration: none; }
+.copy { display: flex; flex-wrap: wrap; gap: .3rem .6rem; align-items: center; }
+.link-form { max-width: 620px; }
+.link-form h2 { margin-top: 1.4rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.link-form small { display: block; color: var(--muted); font-weight: 400; }
+.link-form input[readonly] { background: var(--bg); }
+.switch { display: flex; justify-content: space-between; align-items: center; gap: 1rem; cursor: pointer; }
+.switch input { appearance: none; flex: none; width: 44px; height: 24px; margin: 0; padding: 0; border: 0; border-radius: 12px; background: #8a94a3; position: relative; cursor: pointer; }
+.switch input::after { content: ""; position: absolute; inset-block-start: 3px; inset-inline-start: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; }
+.switch input:checked { background: var(--accent); }
+.switch input:checked::after { inset-inline-start: 23px; }
