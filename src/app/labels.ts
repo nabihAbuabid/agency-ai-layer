@@ -12,7 +12,7 @@ export const LABELS: Record<string, string> = {
   maslaka: "מסלקה", policies: "פוליסות", har_habituach: "הר הביטוח", marketing: "דיוור",
   surense: "שורנס", policy_pdf: "פוליסה", manual: "הזנה ידנית", policy: "פוליסה", signed_consent: "הרשאה חתומה", id_card: "צילום ת\"ז", other: "אחר",
   read: "נקרא", unclear: "לא ברור", failed: "נכשל", whatsapp: "וואטסאפ", sms: "מסרון", email: "מייל", phone: "טלפון",
-  draft: "טיוטה", queued: "בתור", sent: "נשלח", received: "התקבל", handled: "טופל", running: "בביצוע",
+  draft: "טיוטה", queued: "בתור", sent: "נשלח", received: "התקבל", handled: "טופל", running: "בביצוע", cancelled: "בוטל",
   "surense.read_case": "קריאת תיק משורנס", "surense.update_field": "עדכון פרט בשורנס", "surense.signature_link": "קישור חתימה בשורנס",
   "surense.upload_document": "העלאת מסמך לשורנס", "surense.finding_status": "סטטוס ממצא בשורנס",
 };
@@ -22,7 +22,7 @@ export const ACTIONS: Record<string, string> = {
   view: "צפייה בתיק", view_list: "צפייה ברשימה", insert: "יצירה", update: "שינוי", delete: "מחיקה", send: "שליחה", download: "הורדת קובץ",
   login: "כניסה", login_failed: "כניסה שנכשלה", logout: "יציאה", invite: "הזמנת עובד", sms_code: "שליחת קוד אימות",
   job_queued: "משימה נכנסה לתור", job_retry: "משימה נכשלה, ינוסה שוב", job_failed: "משימה עברה לכשלים", job_succeeded: "משימה הושלמה",
-  job_retried_by_user: "ניסיון חוזר ביוזמת עובד", job_resolved_by_user: "כשל טופל ידנית",
+  job_retried_by_user: "ניסיון חוזר ביוזמת עובד", job_resolved_by_user: "כשל טופל ידנית", job_cancelled: "משימה בוטלה כי הלקוח ביטל הרשאה",
 };
 
 /** שמות הטבלאות והשדות כפי שהם מוצגים בעמודת הפירוט של היומן. */
@@ -42,6 +42,8 @@ const TERMS: Record<string, string> = {
   audit_log: "יומן פעולות", surense: "שורנס", full_name: "שם", phone: "טלפון", email: "מייל", preferred_channel: "ערוץ מועדף",
   payment_status: "מצב תשלום", agent_id: "סוכן מטפל", user_id: "עובד", id_number: "תעודת זהות", id_issue_date: "תאריך הנפקה", birth_date: "תאריך לידה",
   role: "תפקיד", status: "מצב", reason: "סיבה", decision: "החלטה", decision_reason: "נימוק", decided_by: "מי החליט", decided_at: "מועד החלטה", finding_id: "ממצא", outcome: "תוצאה", expires_at: "תוקף",
+  scope: "היקף", wording_version: "נוסח", signed_at: "מועד חתימה", valid_until: "תוקף", revoked_at: "מועד ביטול", revoked_by: "מי רשם את הביטול", revoked_by_link: "בוטל מהקישור האישי",
+  surense_done_at: "מועד הביטול בשורנס", surense_done_by: "מי ביטל בשורנס", optout_links: "קישור אישי לביטול",
   started: "התחילה", finished: "הסתיימה", stopped: "נעצרה",
 };
 export const term = (key: string) => TERMS[key] ?? key;
