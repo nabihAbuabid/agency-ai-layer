@@ -1,3 +1,4 @@
+export const LEAD_STATUS = { new: "חדש", in_progress: "בטיפול", customer: "הפך ללקוח", not_relevant: "לא רלוונטי" } as const;
 export const ROLE = { owner: "בעל סוכנות", agent: "סוכן", referent: "רפרנט", billing: "גבייה", platform_admin: "מנהל מערכת" } as const;
 export const USER_STATUS = { invited: "ממתין להצטרפות", active: "פעיל", disabled: "מושבת" } as const;
 export const PAYMENT = { unknown: "לא ידוע", ok: "תקין", overdue: "חוב פתוח" } as const;
@@ -35,7 +36,7 @@ const TERMS: Record<string, string> = {
   proxy_har_habituach: "ייפוי כוח להר הביטוח", proxy_policies: "ייפוי כוח לפוליסות", maslaka_account: "חשבון מסלקה", license_holder_id: "בעל רישיון",
   documents_step: "שלב מסמכים", family_step: "שלב בני משפחה", auto_lead: "הקמת ליד", lead_type: "סוג ליד ראשי", lead_subtype: "סוג ליד משני", handler_id: "גורם מטפל",
   employer_field: "שדה מעסיק", notes_field: "שדה הערות", created_by: "מי יצר",
-  leads: "ליד", lead_family: "בן משפחה של ליד", lead_files: "צילום ת\"ז של ליד", lead_ids: "לידים", link_id: "קישור", lead_id: "ליד", gender: "מגדר", employer: "מקום עבודה",
+  status_at: "מועד עדכון המצב", leads: "ליד", lead_family: "בן משפחה של ליד", lead_files: "צילום ת\"ז של ליד", lead_ids: "לידים", link_id: "קישור", lead_id: "ליד", gender: "מגדר", employer: "מקום עבודה",
   notes: "הערות", consent_version: "נוסח האישור", consented_at: "מועד האישור", key_hash: "מפתח הטופס", relation: "קרבה", side: "צד",
   branch_settings: "הגדרות תחום", branch: "תחום", assigned_to: "הוקצה לסוכן", work_status: "מצב טיפול", closed_at: "מועד סגירה", priority: "עדיפות",
   priority_missing: "עדיפות כיסוי חסר", priority_duplicate: "עדיפות כפל", priority_price: "עדיפות מחיר חריג",
