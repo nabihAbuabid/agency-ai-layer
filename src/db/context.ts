@@ -47,6 +47,11 @@ export function withUser<T>(ctx: UserContext, fn: (tx: Tx) => Promise<T>): Promi
   );
 }
 
+/** טופס ציבורי, בלי עובד. בלי הקשר המסד לא מחזיר אף שורה, ולכן אפשר רק לקרוא לפונקציות שנועדו לזה. */
+export function withPublic<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
+  return transaction(appPool(), {}, fn);
+}
+
 export function withWorker<T>(ctx: WorkerContext, fn: (tx: Tx) => Promise<T>): Promise<T> {
   return transaction(
     workerPool(),

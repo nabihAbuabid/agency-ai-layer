@@ -110,3 +110,37 @@ a.button { padding: .5rem 1rem; border-radius: 6px; background: var(--accent); c
 .switch input::after { content: ""; position: absolute; inset-block-start: 3px; inset-inline-start: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; }
 .switch input:checked { background: var(--accent); }
 .switch input:checked::after { inset-inline-start: 23px; }
+/* הטופס הציבורי */
+.lead { max-width: 520px; padding-top: 1.5rem; }
+.lead .card { padding: 1.4rem; border-radius: 14px; overflow: visible; }
+.lead h1 { margin: 0 0 .4rem; }
+.lead h1:focus { outline: none; }
+.agency { margin: 0; }
+.center { text-align: center; }
+.lead small, .groups h2 small { display: block; color: var(--muted); font-weight: 400; font-size: .85rem; }
+.lead input:not([type=radio], [type=checkbox], [type=file]), .lead textarea { padding: .7rem .8rem; }
+.lead input.ltr { text-align: right; }
+.progress { margin-bottom: 1.2rem; }
+.progress div { display: flex; gap: .4rem; margin-top: .3rem; }
+.progress i { flex: 1; height: 5px; border-radius: 3px; background: var(--line); }
+.progress i.on { background: var(--accent); }
+.two { align-items: start; margin-bottom: .8rem; }
+.plain { border: 0; margin: 0; padding: 0; min-width: 0; }
+.plain legend { font-weight: 600; padding: 0; margin-bottom: .25rem; }
+.agree { display: flex; gap: .7rem; align-items: start; font-weight: 400; margin: 1.2rem 0; }
+.agree input { width: 22px; height: 22px; flex: none; margin: 0; accent-color: var(--accent); }
+.trap { position: absolute; inset-inline-start: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.photo { position: relative; display: flex; justify-content: space-between; align-items: center; padding: 1rem 1.2rem; border: 2px dashed #aab3c0; border-radius: 10px; cursor: pointer; }
+.photo input { position: absolute; inset: 0; opacity: 0; height: 100%; cursor: pointer; }
+.photo-row { display: flex; align-items: center; gap: .6rem; margin-bottom: .8rem; }
+.photo-row .photo { flex: 1; min-width: 0; margin: 0; }
+.photo small { overflow-wrap: anywhere; }
+.photo b { font-size: 1.5rem; color: var(--accent); }
+.photo.has { border-style: solid; border-color: var(--accent); background: #eef5fc; }
+.photo:focus-within { outline: 3px solid #7fb2ea; outline-offset: 1px; }
+.member { border: 1px solid var(--line); border-radius: 10px; margin: 0 0 1rem; padding: .8rem 1rem 1rem; min-width: 0; }
+.member legend { font-weight: 600; padding: 0 .4rem; }
+.add button { flex: 1 1 150px; }
+.big { width: 100%; padding: .8rem; font-size: 1.1rem; font-weight: 600; margin-top: 1rem; }
+.back { width: 100%; margin-top: .6rem; }
+.pairline { display: contents; }

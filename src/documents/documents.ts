@@ -24,6 +24,8 @@ const LOOKS_LIKE: Record<string, (content: Buffer) => boolean> = {
   },
 };
 
+export const looksRight = (ext: string, content: Buffer): boolean => LOOKS_LIKE[ext]?.(content) ?? false;
+
 /** שם להצגה: בלי נתיב, ובלי תווים נסתרים שיכולים להסתיר את הסיומת האמיתית. */
 export function cleanName(name: string): string {
   const base = name.split(/[/\\]/).pop()!.replace(/[\p{Cc}\p{Cf}]/gu, "").trim();

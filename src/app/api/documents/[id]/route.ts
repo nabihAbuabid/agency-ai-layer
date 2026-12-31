@@ -1,5 +1,6 @@
 import { currentSession, isUuid } from "@/auth/session";
 import { DocumentError, downloadDocument } from "@/documents/documents";
+import { attachment } from "../../attachment";
 
 const refuse = (status: number, message: string) => new Response(message, { status, headers: { "Content-Type": "text/plain; charset=utf-8" } });
 
@@ -11,11 +12,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
   if (!isUuid(id)) return refuse(404, "המסמך לא נמצא.");
   try {
     const { name, content } = await downloadDocument(session.ctx, id);
-    // תמיד הורדה ולא פתיחה בדפדפן, כדי שקובץ לא יוכל להריץ קוד בתוך האתר.
-    const encoded = encodeURIComponent(name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
-    return new Response(new Uint8Array(content), {
-      headers: { "Content-Type": "application/octet-stream", "Content-Disposition": `attachment; filename*=UTF-8''${encoded}`, "Cache-Control": "no-store" },
-    });
+    return attachment(name, content);
   } catch (error) {
     if (error instanceof DocumentError) return refuse(error.status, error.message);
     console.error("Document download failed", error instanceof Error ? error.message : "unknown", (error as { cause?: { code?: string } }).cause?.code ?? "");

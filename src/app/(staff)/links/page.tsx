@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireUser } from "@/auth/session";
 import { withUser } from "@/db/context";
 import { env } from "@/env";
+import { leadsAreLive } from "@/leads/leads";
 import { LINK_ROLES, listLinks } from "@/links/links";
 import { ActionForm } from "../../form";
 import { setActive } from "./actions";
@@ -16,7 +17,7 @@ export default async function LinksPage({ searchParams }: { searchParams: Promis
   return (
     <>
       <div className="row title"><h1>קישורים קבועים ({links.length})</h1><Link className="button" href="/links/new" prefetch={false}>יצירת קישור קבוע</Link></div>
-      <p className="warn">הטופס שהלקוח ממלא עוד בבנייה, ולכן הקישורים עוד לא נפתחים. עדיין לא לפרסם אותם.</p>
+      {!leadsAreLive() && <p className="warn">הקישורים בניסיון. אפשר לפתוח ולמלא אותם בפרטים מומצאים, אבל עדיין לא לפרסם ללקוחות.</p>}
       {done && <div className="card done" role="status"><strong>הקישור &quot;{done.name}&quot; נשמר</strong><CopyLink url={url(done.token)} name={done.name} /></div>}
       <div className="card">
         {links.length === 0 ? <p>אין עדיין קישורים. כדאי ליצור קישור לכל מקום שבו מפרסמים, וכך לדעת מאיפה הגיעו הלקוחות.</p> : (

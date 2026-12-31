@@ -9,6 +9,7 @@ const NAV: [string, string, Role[]][] = [
   ["/", "לקוחות", ["owner", "agent", "referent", "billing", "platform_admin"]],
   ["/worklist", "רשימת עבודה", ["owner", "agent"]],
   ["/chat", "צ'אט", ["owner", "agent", "referent"]],
+  ["/leads", "לידים", ["owner", "agent", "referent"]],
   ["/links", "קישורים", ["owner", "agent"]],
   ["/failures", "כשלים", ["owner", "agent", "referent", "platform_admin"]],
   ["/staff", "עובדים", ["owner"]],
