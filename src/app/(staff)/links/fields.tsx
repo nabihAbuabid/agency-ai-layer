@@ -109,7 +109,7 @@ export function LinkFields({ agency, link, sources, staff }: Props) {
             <Switch name="auto_lead" title="הקמת ליד באופן אוטומטי" hint="מיד אחרי מילוי הפרטים הראשונים" on={link.auto_lead} onChange={setLead} />
             <Switch name="active" title="קישור פעיל" on={link.active} />
           </section>
-          <section><h2>ייפויי כוח כלולים</h2>
+          <section><h2>ייפויי כוח כלולים<small>הבחירה נשמרת. החתימה עצמה עוד נעשית בשורנס.</small></h2>
             <Switch name="proxy_maslaka" title="מסלקה (נספח א')" on={link.proxy_maslaka} onChange={setMaslaka} />
             {maslaka && <label>חשבון מסלקה *<input name="maslaka_account" defaultValue={link.maslaka_account ?? agency} required minLength={2} maxLength={80} /></label>}
             <Switch name="proxy_har_habituach" title="הר הביטוח (נספח ה')" on={link.proxy_har_habituach} onChange={setHar} />

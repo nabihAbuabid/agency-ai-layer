@@ -34,6 +34,8 @@ const TERMS: Record<string, string> = {
   proxy_har_habituach: "ייפוי כוח להר הביטוח", proxy_policies: "ייפוי כוח לפוליסות", maslaka_account: "חשבון מסלקה", license_holder_id: "בעל רישיון",
   documents_step: "שלב מסמכים", family_step: "שלב בני משפחה", auto_lead: "הקמת ליד", lead_type: "סוג ליד ראשי", lead_subtype: "סוג ליד משני", handler_id: "גורם מטפל",
   employer_field: "שדה מעסיק", notes_field: "שדה הערות", created_by: "מי יצר",
+  leads: "ליד", lead_family: "בן משפחה של ליד", lead_files: "צילום ת\"ז של ליד", lead_ids: "לידים", link_id: "קישור", lead_id: "ליד", gender: "מגדר", employer: "מקום עבודה",
+  notes: "הערות", consent_version: "נוסח האישור", consented_at: "מועד האישור", key_hash: "מפתח הטופס", relation: "קרבה", side: "צד",
   audit_log: "יומן פעולות", surense: "שורנס", full_name: "שם", phone: "טלפון", email: "מייל", preferred_channel: "ערוץ מועדף",
   payment_status: "מצב תשלום", agent_id: "סוכן מטפל", user_id: "עובד", id_number: "תעודת זהות", id_issue_date: "תאריך הנפקה", birth_date: "תאריך לידה",
   role: "תפקיד", status: "מצב", reason: "סיבה", decision: "החלטה", decision_reason: "נימוק", decided_by: "מי החליט", decided_at: "מועד החלטה", finding_id: "ממצא", outcome: "תוצאה", expires_at: "תוקף",
