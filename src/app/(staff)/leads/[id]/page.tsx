@@ -6,6 +6,7 @@ import { withUser } from "@/db/context";
 import { ID_SIDES } from "@/leads/form";
 import { getLead, LEAD_ROLES } from "@/leads/leads";
 import { dateTime } from "../../../labels";
+import { StatusForm } from "../status";
 
 export default async function LeadPage({ params }: { params: Promise<{ id: string }> }) {
   const { ctx } = await requireUser(...LEAD_ROLES);
@@ -21,6 +22,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
     <>
       <p><Link href="/leads" prefetch={false}>חזרה ללידים</Link></p>
       <h1>{lead.full_name}</h1>
+      <section className="card"><h2>מצב הטיפול</h2><StatusForm id={lead.id} status={lead.status} name={lead.full_name} />{lead.status_at && <p className="muted">עודכן ב-{dateTime(lead.status_at)}</p>}</section>
       <section className="card"><h2>איך הגיע</h2><dl>
         <dt>מקור</dt><dd>{lead.source}{lead.link_name && ` (${lead.link_name})`}</dd>
         <dt>במה מתעניין</dt><dd>{[lead.lead_type, lead.lead_subtype].filter(Boolean).join(", ") || "לא צוין"}</dd>

@@ -144,3 +144,15 @@ a.button { padding: .5rem 1rem; border-radius: 6px; background: var(--accent); c
 .big { width: 100%; padding: .8rem; font-size: 1.1rem; font-weight: 600; margin-top: 1rem; }
 .back { width: 100%; margin-top: .6rem; }
 .pairline { display: contents; }
+/* תוצאות לפי מקום פרסום */
+.views.small { font-size: .9rem; }
+.results tbody + tbody { border-top: 2px solid var(--line); }
+.results .source th, .results .source td { background: #eef5fc; font-weight: 600; color: var(--ink); }
+.results tr:not(.source) td:first-child { padding-inline-start: 1.6rem; }
+.rate { display: flex; align-items: center; gap: .6rem; }
+.rate strong { min-width: 3rem; }
+.rate span { flex: 1; min-width: 60px; height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.rate i { display: block; height: 100%; background: var(--accent); }
+.lead-status .row { display: grid; grid-template-columns: minmax(130px, 1fr) auto; align-items: center; }
+.lead-status label { margin: 0; }
+.lead-status .warn { grid-column: 1 / -1; margin: 0; }

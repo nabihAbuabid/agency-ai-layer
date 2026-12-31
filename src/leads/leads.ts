@@ -121,9 +121,11 @@ export async function addIdFile(key: unknown, side: IdSide, fileName: string, co
 }
 
 export const LEAD_ROLES = ["owner", "agent", "referent"] as const satisfies Role[];
-export type LeadRow = { id: string; full_name: string; phone: string; source: string; lead_type: string | null; lead_subtype: string | null; link_name: string | null; manager_name: string; created_at: Date };
+export const LEAD_STATUSES = ["new", "in_progress", "customer", "not_relevant"] as const;
+export type LeadStatus = (typeof LEAD_STATUSES)[number];
+export type LeadRow = { id: string; status: LeadStatus; full_name: string; phone: string; source: string; lead_type: string | null; lead_subtype: string | null; link_name: string | null; manager_name: string; created_at: Date };
 /** רפרנט לא רואה את הקישורים עצמם, ולכן שם הקישור עשוי להיות ריק. */
-const SELECT = `select l.id, l.full_name, l.phone, l.source, l.lead_type, l.lead_subtype, k.name as link_name, u.full_name as manager_name, l.created_at`;
+const SELECT = `select l.id, l.status, l.full_name, l.phone, l.source, l.lead_type, l.lead_subtype, k.name as link_name, u.full_name as manager_name, l.created_at`;
 const FROM = "from leads l join users u on u.id = l.manager_id left join marketing_links k on k.id = l.link_id";
 
 export async function listLeads(tx: Tx): Promise<LeadRow[]> {
@@ -132,15 +134,20 @@ export async function listLeads(tx: Tx): Promise<LeadRow[]> {
   return rows;
 }
 
+/** מחזיר false כשהליד לא נגיש, או כשמישהו אחר שינה אותו מאז שהדף נטען. */
+export async function setLeadStatus(tx: Tx, id: string, seen: LeadStatus, status: LeadStatus): Promise<boolean> {
+  return (await tx.query("update leads set status = $3 where id = $1 and status = $2", [id, seen, status])).rowCount === 1;
+}
+
 export type FullLead = LeadRow & {
   id_number: string; birth_date: string; id_issue_date: string; gender: "female" | "male"; email: string; employer: string | null; notes: string | null;
-  handler_name: string | null; consented_at: Date;
+  handler_name: string | null; consented_at: Date; status_at: Date | null;
   family: { id: string; relation: "spouse" | "child"; full_name: string; id_number: string | null; birth_date: string }[];
   files: { id: string; side: IdSide; file_name: string }[];
 };
 export async function getLead(tx: Tx, id: string): Promise<FullLead | null> {
   const lead = (await tx.query(`${SELECT}, l.id_number, to_char(l.birth_date, 'DD.MM.YYYY') as birth_date, to_char(l.id_issue_date, 'DD.MM.YYYY') as id_issue_date,
-    l.gender, l.email, l.employer, l.notes, l.consented_at, h.full_name as handler_name ${FROM} left join users h on h.id = l.handler_id where l.id = $1`, [id])).rows[0];
+    l.gender, l.email, l.employer, l.notes, l.consented_at, l.status_at, h.full_name as handler_name ${FROM} left join users h on h.id = l.handler_id where l.id = $1`, [id])).rows[0];
   if (!lead) return null;
   await audit(tx, { action: "view", entity: "leads", entityId: id });
   return {

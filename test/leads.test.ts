@@ -4,7 +4,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { withPublic, withUser, withWorker, type UserContext } from "@/db/context";
-import { addIdFile, checkDetails, createLead, downloadIdFile, getLead, listLeads, normalizeId, openLink, saveFamily } from "@/leads/leads";
+import { addIdFile, checkDetails, createLead, downloadIdFile, getLead, listLeads, normalizeId, openLink, saveFamily, setLeadStatus, type LeadStatus } from "@/leads/leads";
+import { getResults, parsePeriod, rate } from "@/leads/results";
 import { parseLink, saveLink, setLinkActive, getLink } from "@/links/links";
 import { addUser, fakeId, makeAgency, owner, type Agency } from "./support/fixtures";
 
@@ -146,6 +147,70 @@ describe("בני משפחה וצילום ת\"ז", () => {
     const { key: k2 } = await submit({}, off.token);
     await expect(saveFamily(k2, [])).rejects.toThrow();
     await expect(addIdFile(k2, "front", "a.png", PNG)).rejects.toThrow();
+  });
+});
+
+const mark = (ctx: UserContext, id: string, status: LeadStatus, seen: LeadStatus = "new") => withUser(ctx, (tx) => setLeadStatus(tx, id, seen, status));
+
+describe("מצב הליד", () => {
+  test("מי שרואה את הליד מעדכן את המצב, ושינוי על סמך מסך ישן לא נשמר", async () => {
+    const handled = await makeLink({ name: "עם מטפל", handler_id: a.users.referent.userId });
+    const { id } = await submit({}, handled.token);
+    const status = async () => (await withUser(a.users.owner, (tx) => getLead(tx, id)))!;
+    expect(await status()).toMatchObject({ status: "new", status_at: null });
+    expect(await mark(a.users.referent, id, "in_progress")).toBe(true);
+    expect(await mark(a.users.owner, id, "not_relevant", "new")).toBe(false);
+    expect(await mark(a.users.agent, id, "customer", "in_progress")).toBe(true);
+    expect(await status()).toMatchObject({ status: "customer", status_at: expect.any(Date) });
+    const log = (await owner.query("select actor_user_id from audit_log where entity = 'leads' and entity_id = $1 and action = 'update' order by id", [id])).rows;
+    expect(log.map((r) => r.actor_user_id)).toEqual([a.users.referent.userId, a.users.agent.userId]);
+  });
+
+  test("מי שלא רואה את הליד לא מעדכן, ואף אחד לא משנה דרך כאן שדה אחר", async () => {
+    const { id } = await submit(), other = await makeAgency("אחרת");
+    for (const ctx of [a.users.agent2, a.users.referent, a.users.billing, other.users.owner]) expect(await mark(ctx, id, "customer"), ctx.role).toBe(false);
+    for (const sql of ["update leads set manager_id = handler_id", "update leads set status_at = null", "update leads set status = 'sold'"])
+      await expect(withUser(a.users.owner, (tx) => tx.query(sql)), sql).rejects.toThrow(/permission denied|check constraint/);
+  });
+});
+
+describe("תוצאות לפי מקום פרסום", () => {
+  const results = (ctx: UserContext, period: "all" | "month" = "all") => withUser(ctx, (tx) => getResults(tx, period));
+
+  test("סופר לפי מקור ולפי קישור, מי שהביא יותר לקוחות קודם, וקישור בלי לידים מופיע עם אפס", async () => {
+    const tlv = await makeLink({ name: "הרצאה בתל אביב" }), insta = await makeLink({ name: "אינסטגרם", source: "אינסטגרם" });
+    await makeLink({ name: "אתר", source: "אתר" });
+    for (const status of ["customer", "customer", "new"] as const) { const { id } = await submit(); if (status !== "new") await mark(a.users.owner, id, status); }
+    await mark(a.users.owner, (await submit({}, tlv.token)).id, "not_relevant");
+    for (let i = 0; i < 5; i++) await submit({}, insta.token);
+    const { total, sources } = await results(a.users.owner);
+    expect(total).toEqual({ leads: 9, customers: 2, open: 6, not_relevant: 1 });
+    expect(sources.map((s) => [s.source, s.leads, s.customers])).toEqual([["הרצאה", 4, 2], ["אינסטגרם", 5, 0], ["אתר", 0, 0]]);
+    expect(sources[0].links.map((l) => [l.name, l.leads, l.customers, l.not_relevant])).toEqual([["הרצאה בחיפה", 3, 2, 0], ["הרצאה בתל אביב", 1, 0, 1]]);
+    expect([rate(sources[0]), rate(sources[1]), rate(sources[2])]).toEqual([50, 0, null]);
+  });
+
+  test("התקופה מסננת לפי מועד המילוי, ושינוי המקור בקישור לא מזיז לידים קודמים", async () => {
+    const { id } = await submit();
+    await owner.query("update leads set created_at = now() - interval '2 months' where id = $1", [id]);
+    await owner.query("update marketing_links set source = 'רדיו' where id = $1", [link]);
+    await submit();
+    expect((await results(a.users.owner)).sources.map((s) => [s.source, s.leads])).toEqual(expect.arrayContaining([["הרצאה", 1], ["רדיו", 1]]));
+    expect((await results(a.users.owner, "month")).sources.map((s) => [s.source, s.leads])).toEqual([["רדיו", 1]]);
+    for (const [v, p] of [["month", "month"], ["toString", "all"], [undefined, "all"], [["month"], "all"]] as const) expect(parsePeriod(v)).toBe(p);
+  });
+
+  test("סוכן סופר רק את הלידים שלו, וסוכנות אחרת לא רואה כלום", async () => {
+    const second = await makeLink({ name: "של סוכן אחר", manager_id: a.users.agent2.userId });
+    await submit(); await submit({}, second.token);
+    const shared = await makeLink({ name: "משותף", manager_id: a.users.agent2.userId, handler_id: a.users.agent.userId });
+    await submit({}, shared.token);
+    const mine = await results(a.users.agent);
+    expect(mine.total.leads).toBe(2);
+    // הקישור עצמו של סוכן אחר, ולכן השם שלו לא מוצג.
+    expect(mine.sources[0].links.map((l) => l.name).sort()).toEqual(["הרצאה בחיפה", null].sort());
+    expect((await results(a.users.owner)).total.leads).toBe(3);
+    expect(await results((await makeAgency("אחרת")).users.owner)).toEqual({ total: { leads: 0, customers: 0, open: 0, not_relevant: 0 }, sources: [] });
   });
 });
 
