@@ -17,7 +17,7 @@ export default async function LinksPage({ searchParams }: { searchParams: Promis
     <>
       <div className="row title"><h1>קישורים קבועים ({links.length})</h1><Link className="button" href="/links/new" prefetch={false}>יצירת קישור קבוע</Link></div>
       <p className="warn">הטופס שהלקוח ממלא עוד בבנייה, ולכן הקישורים עוד לא נפתחים. עדיין לא לפרסם אותם.</p>
-      {done && <p className="card" role="status">הקישור &quot;{done.name}&quot; נשמר.</p>}
+      {done && <div className="card done" role="status"><strong>הקישור &quot;{done.name}&quot; נשמר</strong><CopyLink url={url(done.token)} name={done.name} /></div>}
       <div className="card">
         {links.length === 0 ? <p>אין עדיין קישורים. כדאי ליצור קישור לכל מקום שבו מפרסמים, וכך לדעת מאיפה הגיעו הלקוחות.</p> : (
           <table>

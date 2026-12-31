@@ -1,30 +1,31 @@
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import type { Role, Tx, UserContext } from "@/db/context";
+import { isLeadType } from "./lead-types";
 
 /** קישורים קבועים לערוצי שיווק. ההרשאות נאכפות במסד: בעל סוכנות רואה הכול, וסוכן רק קישורים שהוא המת"ל שלהם. */
 
 export const LINK_ROLES = ["owner", "agent"] as const satisfies Role[];
 
-/** הצעות בלבד. אפשר לכתוב מקור או סוג אחר. */
-export const SOURCES = ["אינסטגרם", "פייסבוק", "וואטסאפ", "אתר", "הרצאה", "עמותת 60+", "חבר מביא חבר"];
-export const LEAD_TYPES = ["פנסיוני", "בריאות", "בדיקת הר הביטוח", "פיננסים"];
+/** הצעות בלבד. אפשר לכתוב מקור אחר. */
+export const SOURCES = ["הרצאה", "אינסטגרם", "פייסבוק", "וואטסאפ", "אתר", "עמותת 60+", "חבר מביא חבר"];
 
 const text = (max: number, message: string) => z.string().trim().min(2, message).max(max, `אפשר לכתוב עד ${max} תווים בכל שדה.`);
 /** שדה ריק בטופס נשלח כמחרוזת ריקה. */
 const optional = <T extends z.ZodType>(schema: T) => z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? null : (v ?? null)), schema.nullable());
 /** מתג כבוי לא נשלח בכלל. */
 const flag = z.preprocess((v) => v === "on", z.boolean());
-const NAME = "צריך לכתוב שם לקישור.", SOURCE = "צריך לבחור או לכתוב מקור.", MANAGER = "צריך לבחור מת\"ל.";
+const NAME = "צריך לכתוב שם לקישור.", SOURCE = "צריך לבחור איפה מפרסמים את הקישור (שאלה 1).", MANAGER = "צריך לבחור מת\"ל.";
 
 const input = z.object({
   name: text(80, NAME), source: text(60, SOURCE), active: flag, manager_id: z.uuid(MANAGER),
   proxy_maslaka: flag, proxy_har_habituach: flag, proxy_policies: flag,
   maslaka_account: optional(text(80, "שם חשבון המסלקה קצר מדי.")), license_holder_id: optional(z.uuid("צריך לבחור בעל רישיון.")),
   documents_step: flag, family_step: flag, auto_lead: flag,
-  lead_type: optional(text(60, "סוג הליד קצר מדי.")), handler_id: optional(z.uuid("צריך לבחור גורם מטפל מהרשימה.")),
+  lead_type: optional(z.string()), lead_subtype: optional(z.string()), handler_id: optional(z.uuid("צריך לבחור גורם מטפל מהרשימה.")),
   employer_field: flag, notes_field: flag,
 }).superRefine((v, ctx) => {
+  if (!isLeadType(v.lead_type, v.lead_subtype)) ctx.addIssue({ code: "custom", message: "סוג הליד המשני לא מתאים לסוג הראשי. צריך לבחור שוב." });
   if (v.proxy_maslaka && !v.maslaka_account) ctx.addIssue({ code: "custom", message: "כשהמסלקה דלוקה צריך לכתוב חשבון מסלקה." });
   if ((v.proxy_har_habituach || v.proxy_policies) && !v.license_holder_id) ctx.addIssue({ code: "custom", message: "כשהר הביטוח או הפוליסות דלוקים צריך לבחור בעל רישיון." });
 });
@@ -51,7 +52,7 @@ export async function linkStaff(tx: Tx, ctx: UserContext): Promise<{ managers: S
 
 export type LinkRow = LinkInput & { id: string; token: string; manager_name: string; created_at: Date };
 const SELECT = `select l.id, l.token, l.name, l.source, l.active, l.manager_id, l.proxy_maslaka, l.proxy_har_habituach, l.proxy_policies,
-  l.maslaka_account, l.license_holder_id, l.documents_step, l.family_step, l.auto_lead, l.lead_type, l.handler_id, l.employer_field,
+  l.maslaka_account, l.license_holder_id, l.documents_step, l.family_step, l.auto_lead, l.lead_type, l.lead_subtype, l.handler_id, l.employer_field,
   l.notes_field, l.created_at, u.full_name as manager_name from marketing_links l join users u on u.id = l.manager_id`;
 
 export const listLinks = async (tx: Tx): Promise<LinkRow[]> =>
@@ -81,7 +82,7 @@ export async function saveLink(tx: Tx, ctx: UserContext, id: string | null, link
       `insert into marketing_links (agency_id, token, ${COLUMNS.join(", ")}) values ($1, $2, ${COLUMNS.map((_, i) => `$${i + 3}`).join(", ")}) returning id`,
       [ctx.agencyId, randomBytes(9).toString("base64url"), ...values])).rows[0].id;
   } catch (error) {
-    if ((error as { constraint?: string }).constraint === "marketing_links_name") throw new LinkError("כבר יש בסוכנות קישור בשם הזה. כדאי לבחור שם אחר.");
+    if ((error as { constraint?: string }).constraint === "marketing_links_name") throw new LinkError("כבר יש בסוכנות קישור בשם הזה. כדאי להוסיף לשם עיר או תאריך (שאלה 3).");
     throw error;
   }
 }

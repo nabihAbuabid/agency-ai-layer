@@ -20,7 +20,9 @@ create table marketing_links (
   documents_step boolean not null default true,
   family_step boolean not null default true,
   auto_lead boolean not null default true,
+  -- סוג ראשי וסוג משני. הרשימה עצמה בקוד, ב-src/links/lead-types.ts.
   lead_type text check (length(trim(lead_type)) between 2 and 60),
+  lead_subtype text check (length(trim(lead_subtype)) between 2 and 60),
   handler_id uuid,
   employer_field boolean not null default true,
   notes_field boolean not null default true,
@@ -31,6 +33,7 @@ create table marketing_links (
   -- אי אפשר לבקש ייפוי כוח בלי לדעת על שם מי הוא.
   check (not proxy_maslaka or maslaka_account is not null),
   check (not (proxy_har_habituach or proxy_policies) or license_holder_id is not null),
+  check (lead_subtype is null or lead_type is not null),
   foreign key (agency_id, manager_id) references users (agency_id, id),
   foreign key (agency_id, license_holder_id) references users (agency_id, id),
   foreign key (agency_id, handler_id) references users (agency_id, id),
@@ -51,6 +54,6 @@ create policy app_creator on marketing_links as restrictive for insert to aido_a
 grant select, insert on marketing_links to aido_app;
 -- הכתובת לא משתנה אחרי שפורסמה, וקישור לא נמחק אלא מושבת, כדי שלא יאבד המקור של מי שכבר הגיע ממנו.
 grant update (name, source, active, manager_id, proxy_maslaka, proxy_har_habituach, proxy_policies, maslaka_account, license_holder_id,
-              documents_step, family_step, auto_lead, lead_type, handler_id, employer_field, notes_field, updated_at) on marketing_links to aido_app;
+              documents_step, family_step, auto_lead, lead_type, lead_subtype, handler_id, employer_field, notes_field, updated_at) on marketing_links to aido_app;
 
 create trigger audit after insert or update or delete on marketing_links for each row execute function app.audit_row();

@@ -32,7 +32,7 @@ const TERMS: Record<string, string> = {
   conversation_id: "שיחה", message_id: "שאלה", kind: "סוג", payload: "פרטים", delete_after: "מועד מחיקה", asked_at: "מועד שאלה", seq: "מספר",
   marketing_links: "קישור קבוע", token: "כתובת", name: "שם", source: "מקור", active: "פעיל", manager_id: "מת\"ל", proxy_maslaka: "ייפוי כוח למסלקה",
   proxy_har_habituach: "ייפוי כוח להר הביטוח", proxy_policies: "ייפוי כוח לפוליסות", maslaka_account: "חשבון מסלקה", license_holder_id: "בעל רישיון",
-  documents_step: "שלב מסמכים", family_step: "שלב בני משפחה", auto_lead: "הקמת ליד", lead_type: "סוג ליד", handler_id: "גורם מטפל",
+  documents_step: "שלב מסמכים", family_step: "שלב בני משפחה", auto_lead: "הקמת ליד", lead_type: "סוג ליד ראשי", lead_subtype: "סוג ליד משני", handler_id: "גורם מטפל",
   employer_field: "שדה מעסיק", notes_field: "שדה הערות", created_by: "מי יצר",
   audit_log: "יומן פעולות", surense: "שורנס", full_name: "שם", phone: "טלפון", email: "מייל", preferred_channel: "ערוץ מועדף",
   payment_status: "מצב תשלום", agent_id: "סוכן מטפל", user_id: "עובד", id_number: "תעודת זהות", id_issue_date: "תאריך הנפקה", birth_date: "תאריך לידה",

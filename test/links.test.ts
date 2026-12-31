@@ -10,7 +10,7 @@ const SWITCHES = ["active", "proxy_maslaka", "proxy_har_habituach", "proxy_polic
 /** הטופס כמו שהדפדפן שולח אותו: מתג כבוי לא נשלח. */
 function form(over: Record<string, string> = {}, off: string[] = []): FormData {
   const data = new FormData();
-  const fields = { name: "הרצאה בחיפה", source: "הרצאה", manager_id: a.users.agent.userId, maslaka_account: "סוכנות לדוגמה", license_holder_id: a.users.owner.userId, lead_type: "", handler_id: "", ...over };
+  const fields = { name: "הרצאה בחיפה", source: "הרצאה", manager_id: a.users.agent.userId, maslaka_account: "סוכנות לדוגמה", license_holder_id: a.users.owner.userId, lead_type: "", lead_subtype: "", handler_id: "", ...over };
   for (const [k, v] of Object.entries(fields)) data.set(k, v);
   for (const s of SWITCHES) if (!off.includes(s)) data.set(s, "on");
   return data;
@@ -30,7 +30,7 @@ describe("הטופס", () => {
   test("שדות חובה חסרים מקבלים הודעה ברורה בעברית", () => {
     expect(() => parseLink(new FormData())).toThrow("צריך לכתוב שם לקישור");
     expect(() => parseLink(form({ name: "  " }))).toThrow("צריך לכתוב שם לקישור");
-    expect(() => parseLink(form({ source: "" }))).toThrow("צריך לבחור או לכתוב מקור");
+    expect(() => parseLink(form({ source: "" }))).toThrow("צריך לבחור איפה מפרסמים");
     expect(() => parseLink(form({ manager_id: "" }))).toThrow('צריך לבחור מת"ל');
     expect(() => parseLink(form({ name: "א".repeat(81) }))).toThrow("עד 80 תווים");
   });
@@ -44,15 +44,24 @@ describe("הטופס", () => {
   });
 });
 
+describe("סוג ליד", () => {
+  test("הסוג המשני חייב להתאים לראשי, ושניהם לא חובה", () => {
+    for (const [type, subtype] of [["ביטוח פרט", "בריאות"], ["פיננסים", "אכ\"ע"], ["ביטוח פרט", ""], ["תכנון פרישה", ""], ["בדיקת תיק", ""], ["", ""]])
+      expect(parseLink(form({ lead_type: type, lead_subtype: subtype }))).toMatchObject({ lead_type: type || null, lead_subtype: subtype || null });
+    for (const [type, subtype] of [["ביטוח פרט", "רכב"], ["", "רכב"], ["בדיקת תיק", "רכב"], ["סוג מומצא", ""], ["constructor", ""]])
+      expect(() => parseLink(form({ lead_type: type, lead_subtype: subtype })), `${type} ${subtype}`).toThrow("סוג הליד המשני");
+  });
+});
+
 describe("יצירה ועריכה", () => {
   test("לכל קישור נוצרת כתובת אקראית משלו, והוא נשמר עם כל השדות ועם מי שיצר אותו", async () => {
-    const first = await save(a.users.owner, { lead_type: "פנסיוני", handler_id: a.users.referent.userId, family_step: false });
+    const first = await save(a.users.owner, { lead_type: "פיננסים", lead_subtype: "פנסיה", handler_id: a.users.referent.userId, family_step: false });
     await save(a.users.owner, { name: "אינסטגרם", source: "אינסטגרם" });
     const links = await list(a.users.owner);
     expect(new Set(links.map((l) => l.token)).size).toBe(2);
     for (const l of links) expect(l.token).toMatch(/^[A-Za-z0-9_-]{12}$/);
     expect(links.find((l) => l.id === first)).toMatchObject({
-      name: "הרצאה בחיפה", source: "הרצאה", lead_type: "פנסיוני", handler_id: a.users.referent.userId, family_step: false, documents_step: true, manager_name: "בדיקה agent" });
+      name: "הרצאה בחיפה", source: "הרצאה", lead_type: "פיננסים", lead_subtype: "פנסיה", handler_id: a.users.referent.userId, family_step: false, documents_step: true, manager_name: "בדיקה agent" });
     expect((await owner.query("select created_by from marketing_links where id = $1", [first])).rows[0].created_by).toBe(a.users.owner.userId);
   });
 
