@@ -61,7 +61,8 @@ async function remove(customerId: string, id: string): Promise<FormState> {
 function FindingDecision({ row, customerId, canDecide }: { row: CaseRow; customerId: string; canDecide: boolean }) {
   const decided = row.decision !== "pending";
   const at = row.decided_at ? new Date(row.decided_at).toISOString() : null;
-  const form = canDecide && (
+  const closed = row.work_status === "closed";
+  const form = canDecide && !closed && (
     <ActionForm action={decide.bind(null, customerId, String(row.id), String(row.decision), at)}
       submit={[{ value: "approved", text: "אישור" }, { value: "rejected", text: "דחייה", quiet: true }]}>
       <label>נימוק (חובה בדחייה)<textarea name="reason" rows={2} maxLength={500} /></label>
@@ -73,6 +74,8 @@ function FindingDecision({ row, customerId, canDecide }: { row: CaseRow; custome
       {decided && <div className="muted">{String(row.decided_by_name ?? "")}, {dateTime(row.decided_at)}</div>}
       {row.decision_reason && <p>{String(row.decision_reason)}</p>}
       {/* המפתח סוגר את "שינוי ההחלטה" אחרי שנשמרה החלטה חדשה. */}
+      {row.decision === "approved" && <div>טיפול: {label(row.outcome ?? row.work_status)}, {row.assigned_name ? String(row.assigned_name) : "בלי סוכן"}</div>}
+      {canDecide && closed && <p className="muted">כדי לשנות את ההחלטה צריך קודם לפתוח את הטיפול מחדש ברשימת העבודה.</p>}
       {form && (decided ? <details key={at}><summary>שינוי ההחלטה</summary>{form}</details> : form)}
     </div>
   );

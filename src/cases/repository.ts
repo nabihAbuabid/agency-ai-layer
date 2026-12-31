@@ -30,8 +30,9 @@ const SECTIONS = {
   consents: "select id, kind, scope, status, signed_at, valid_until from consents where customer_id = $1 order by created_at desc",
   policies: `select id, insurer, branch, policy_number, coverages::text as coverages, premium_monthly, starts_on, ends_on, source, fetched_at
              from policies where customer_id = $1 order by branch, insurer`,
-  findings: `select f.id, f.kind, f.branch, f.reason, f.source, f.priority, f.decision, f.decision_reason, f.decided_at, u.full_name as decided_by_name, f.outcome
-             from findings f left join users u on u.id = f.decided_by where f.customer_id = $1 order by f.priority, f.created_at`,
+  findings: `select f.id, f.kind, f.branch, f.reason, f.source, f.priority, f.decision, f.decision_reason, f.decided_at, u.full_name as decided_by_name, f.outcome,
+                    f.work_status, a.full_name as assigned_name
+             from findings f left join users u on u.id = f.decided_by left join users a on a.id = f.assigned_to where f.customer_id = $1 order by f.priority, f.created_at`,
   communications: "select id, channel, direction, body, status, created_at from communications where customer_id = $1 order by created_at desc limit 50",
   documents: `select d.id, d.kind, d.file_name, d.read_status, d.created_at, u.full_name as uploaded_by_name
               from documents d left join users u on u.id = d.uploaded_by where d.customer_id = $1 order by d.created_at desc`,
@@ -75,6 +76,7 @@ export type Decision = "approved" | "rejected";
 
 /**
  * שומר החלטה על ממצא. seen הוא מה שהוצג לסוכן: אם ההחלטה השתנתה בינתיים מוחזר false, כדי לא לדרוס החלטה של אדם אחר.
+ * ממצא שהטיפול בו נסגר צריך לפתוח מחדש ברשימת העבודה לפני שמשנים את ההחלטה.
  * מי החליט ומתי נקבע במסד, וגם השינוי נרשם ביומן משם.
  */
 export async function decideFinding(tx: Tx, f: {
@@ -82,7 +84,7 @@ export async function decideFinding(tx: Tx, f: {
 }): Promise<boolean> {
   const { rowCount } = await tx.query(
     `update findings set decision = $1, decision_reason = $2
-     where id = $3 and customer_id = $4 and decision = $5 and date_trunc('milliseconds', decided_at) is not distinct from $6::timestamptz`,
+     where id = $3 and customer_id = $4 and decision = $5 and work_status <> 'closed' and date_trunc('milliseconds', decided_at) is not distinct from $6::timestamptz`,
     [f.decision, f.reason, f.id, f.customerId, f.seenDecision, f.seenAt]);
   return rowCount === 1;
 }
