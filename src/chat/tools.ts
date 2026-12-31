@@ -63,7 +63,7 @@ export const TOOLS: Record<string, Tool> = {
           id_issue_date: presence(full.identity?.id_issue_date), birth_date: presence(full.identity?.birth_date),
           preferred_channel: customer.preferred_channel ? label(customer.preferred_channel) : "לא נבחר",
         },
-        consents: latest(full.consents, (r) => ({ kind: label(r.kind), scope: free(r.scope), status: label(r.status), signed: date(r.signed_at), valid_until: date(r.valid_until) })),
+        consents: latest(full.consents, (r) => ({ kind: label(r.kind), scope: free(r.scope), status: label(r.status), signed: date(r.signed_at), valid_until: date(r.valid_until), revoked: date(r.revoked_at) })),
         policies: latest(full.policies, (r) => ({
           insurer: r.insurer, branch: label(r.branch), number: r.policy_number ?? "לא ידוע", coverages: r.coverages === "[]" ? "לא ידוע" : free(r.coverages, 3000),
           premium_monthly: r.premium_monthly ?? "לא ידוע", starts: date(r.starts_on) || "לא ידוע", ends: date(r.ends_on) || "לא ידוע",
