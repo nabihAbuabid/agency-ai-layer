@@ -10,6 +10,7 @@ import { env } from "@/env";
 
 const PREFIX = "agency-ai-layer";
 const TIMEOUT = 60_000;
+const ATTEMPTS = 3;
 
 /** תיקייה לכל סוכנות. השם הוא המזהה של המסמך, כי שם הקובץ עלול להכיל פרטי לקוח. */
 const key = (agencyId: string, id: string) => `${PREFIX}/${agencyId}/${id}`;
@@ -23,16 +24,24 @@ function localPath(agencyId: string, id: string): string {
 async function bucket(method: "PUT" | "GET" | "DELETE", agencyId: string, id: string, body?: Buffer, sha256?: string): Promise<Response> {
   const client = new AwsClient({
     accessKeyId: env("FILES_ACCESS_KEY_ID"), secretAccessKey: env("FILES_SECRET_ACCESS_KEY"),
-    service: "s3", region: process.env.FILES_REGION || "auto", retries: 2,
+    service: "s3", region: process.env.FILES_REGION || "auto",
   });
   const url = new URL(env("FILES_ENDPOINT"));
   url.hostname = `${env("FILES_BUCKET")}.${url.hostname}`;
   url.pathname = `/${key(agencyId, id)}`;
-  return client.fetch(url.toString(), {
-    method, body: body && new Uint8Array(body), signal: AbortSignal.timeout(TIMEOUT),
-    // האחסון דוחה קובץ שהשתבש בדרך.
-    headers: sha256 ? { "x-amz-content-sha256": sha256, "content-type": "application/octet-stream" } : {},
-  });
+  const signal = AbortSignal.timeout(TIMEOUT);
+  const content = body && new Uint8Array(body);
+  for (let attempt = 1; ; attempt++) {
+    const signed = await client.sign(url.toString(), {
+      method, body: content,
+      // האחסון דוחה קובץ שהשתבש בדרך.
+      headers: sha256 ? { "x-amz-content-sha256": sha256, "content-type": "application/octet-stream" } : {},
+    });
+    // לא client.fetch: הוא מעביר ל-fetch אובייקט Request, ו-Next.js הופך את התוכן שלו לזרם בלי אורך. הדלי דוחה קובץ בלי אורך (411).
+    const res = await fetch(signed.url, { method, headers: signed.headers, body: content, signal });
+    if ((res.status < 500 && res.status !== 429) || attempt === ATTEMPTS) return res;
+    await new Promise((resolve) => setTimeout(resolve, 100 * attempt));
+  }
 }
 
 const failed = (action: string, status: number) => new Error(`File storage ${action} failed with status ${status}`);
